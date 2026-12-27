@@ -44,7 +44,7 @@ function render() {
   for (let k = 1; k <= 30 && soon.length < 4; k++) { const d = D.add(sel, k); for (const e of eventsOn(d)) if (e.first && soon.length < 4) soon.push({ ...e, d }); }
   const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
   $("#app").innerHTML = `<div class="sheet">
-  <header class="head"><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="look" aria-label="Aparência">${icon("M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.900 1.900-1.800 0-1.300-1-1.500-1-2.600 0-.900.700-1.600 1.700-1.600h2.200c2 0 3.700-1.600 3.700-3.900 0-4-3.800-7.100-8.500-7.100ZM7.500 12v.01M9.500 8v.01M14 7.500v.01M17 10.500v.01")}</button><button data-a="mon" data-v="-1" aria-label="Mês anterior">${icon("M14.5 5.5 8 12l6.5 6.5")}</button><button data-a="mon" data-v="1" aria-label="Próximo mês">${icon("M9.5 5.5 16 12l-6.5 6.5")}</button></header>
+  <header class="head"><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="me" aria-label="Seu perfil">${icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20c.600-3.600 3.700-5.500 7.500-5.500s6.900 1.900 7.500 5.500")}</button><button data-a="look" aria-label="Aparência">${icon("M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.900 1.900-1.800 0-1.300-1-1.500-1-2.600 0-.900.700-1.600 1.700-1.600h2.200c2 0 3.700-1.600 3.700-3.900 0-4-3.800-7.100-8.500-7.100ZM7.500 12v.01M9.500 8v.01M14 7.500v.01M17 10.500v.01")}</button><button data-a="mon" data-v="-1" aria-label="Mês anterior">${icon("M14.5 5.5 8 12l6.5 6.5")}</button><button data-a="mon" data-v="1" aria-label="Próximo mês">${icon("M9.5 5.5 16 12l-6.5 6.5")}</button></header>
   ${installNote()}${offline ? `<p class="note">Sem conexão. Mostrando a última cópia salva neste aparelho.</p>` : ""}
   <main class="main"><section class="grid ${slide}" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
   <section class="side" aria-label="Eventos do dia"><h2>${sel === today ? "Hoje, " : wd[0].toUpperCase() + wd.slice(1) + ", "}${+sel.slice(8)} de ${D.months[+sel.slice(5, 7) - 1].toLowerCase()}</h2>${hol ? `<p class="hol">${hol}</p>` : ""}
@@ -73,8 +73,11 @@ const colorPick = v => `<fieldset class="cols"><legend class="sub">Cor</legend>$
 
 function calsDlg() {
   open("Agendas", `<div>${cals.map(c => `<div class="row" style="--c:${col(c.color)}"><label class="chk"><input type="checkbox" data-a="vis" data-v="${esc(c.id)}" aria-label="Mostrar ${esc(c.name)}"${hidden.has(c.id) ? "" : " checked"}></label><button data-a="cal" data-v="${esc(c.id)}"><b>${esc(c.name)}</b><br><span class="sub">${mine(c) ? `Sua, com ${Object.keys(c.members || {}).length} pessoa(s)` : "De " + esc(c.ownerName)}</span></button><button class="lnk" data-a="cal" data-v="${esc(c.id)}">${mine(c) ? "Compartilhar" : "Detalhes"}</button></div>`).join("") || `<p class="empty">Você ainda não tem agendas.</p>`}</div>
-  <div class="acts"><button class="pri" data-a="newcal">Criar agenda</button><button class="sec" data-a="join">Entrar com código</button></div>
-  <div class="top"><span class="sub">${esc(store.me.name)}<br>${esc(store.me.email)}</span><button class="lnk" data-a="out">${store.demo ? "Recomeçar demonstração" : "Sair"}</button></div>`);
+  <div class="acts"><button class="pri" data-a="newcal">Criar agenda</button><button class="sec" data-a="join">Entrar com código</button></div>`);
+}
+function meDlg() {
+  open("Seu perfil", `<div class="who"><span class="av" aria-hidden="true">${initial(store.me.name)}</span><span><b>${esc(store.me.name)}</b><br><span class="sub">${esc(store.me.email)}</span></span></div>
+  ${store.demo ? `<button class="sec" data-a="out">Recomeçar demonstração</button>` : `<p class="sub">Suas agendas ficam guardadas na conta e voltam quando você entrar de novo.</p><button class="sec" data-a="out" data-sure="Toque de novo para sair">Sair da conta</button>`}`);
 }
 function lookDlg() {
   const { id, mode } = Theme.saved, dark = Theme.apply();
@@ -131,7 +134,7 @@ const find = id => cals.find(c => c.id === id);
 const act = {
   day: v => { sel = v; month = v.slice(0, 7); render(); },
   mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; render(); },
-  today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, look: lookDlg, cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
+  today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
   event: (v, c) => eventDlg(c, v), editev: (v, c) => eventForm(c, v), editcal: v => calForm(find(v)),
   delev: async (v, c) => { await store.delEvent(c, v); dlg.close(); await sync(); toast("Evento excluído."); },

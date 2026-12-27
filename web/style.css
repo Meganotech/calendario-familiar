@@ -54,6 +54,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .bar button{display:flex;align-items:center;justify-content:center;gap:7px;font-weight:500;padding:0 4px;white-space:nowrap}
 .pri{background:var(--pri);color:var(--onpri);font-weight:600;min-height:50px;border-radius:25px;padding:0 24px}
 .bar .pri{font-weight:600;padding:0 18px 0 14px}
+@media(max-width:480px){.head h1{font-size:clamp(27px,8.4vw,34px)}.head small{display:block;margin:3px 0 0 1px;font-size:16px}}
 @media(max-width:379px){.bar button:not(.pri){flex-direction:column;gap:1px;font-size:13px}}
 .sec{border:1px solid var(--soft);font-weight:600;border-radius:25px;min-height:50px;padding:0 12px}
 .dan{color:var(--red);font-weight:600;padding:0 4px}
@@ -91,6 +92,7 @@ textarea{min-height:84px;resize:vertical}
 .row .chk input{accent-color:var(--c)}
 .row button{text-align:left}.row b{font-weight:600}
 .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--tint);font-weight:600;font-size:15px}
+.who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;overflow-wrap:anywhere}.who .av{width:52px;height:52px;font-size:21px}
 .code{font:400 clamp(32px,10vw,42px)/1 var(--serif);font-variant-numeric:lining-nums;letter-spacing:.05em;text-align:center;padding:26px 8px;background:var(--tint);border-radius:16px;user-select:all;-webkit-user-select:all}
 .acts{display:flex;flex-wrap:wrap;gap:10px}.acts>*{flex:1 1 150px}
 .det{display:grid;gap:12px;border-left:3px solid var(--c);padding-left:16px}
