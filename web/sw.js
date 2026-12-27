@@ -1,5 +1,5 @@
 // Guarda os arquivos do app para abrir sem internet. Os dados da agenda nunca passam por aqui.
-const C = "folhinha-1", F = ["./", "index.html", "style.css", "config.js", "dates.js", "store.js", "app.js", "icon-192.png"];
+const C = "folhinha-2", F = ["./", "index.html", "style.css", "config.js", "dates.js", "store.js", "app.js", "icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

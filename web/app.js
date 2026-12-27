@@ -8,6 +8,9 @@ let cals = store.cached(), sel = D.today(), month = sel.slice(0, 7), hidden = ne
 let offline = false, invite = cleanCode(new URLSearchParams(location.search).get("codigo") || "");
 
 const mine = c => c.owner === store.me.uid, canEdit = c => mine(c) || c.edit === true;
+const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const initial = n => esc([...String(n || "?").trim()][0]?.toUpperCase());
+let slide = "";
 let tt; const toast = m => { const t = $("#toast"); t.textContent = m; try { t.hidePopover(); t.showPopover(); } catch {} t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 3200); };
 
 function eventsOn(day) {
@@ -32,19 +35,24 @@ function render() {
   const weeks = Math.ceil((D.dow(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => {
     const s = D.add(from, i), evs = eventsOn(s), hol = D.holiday(s);
-    const cls = ["day", (i % 7 === 0 || hol) && s !== sel && "red", s.slice(0, 7) !== month && "out", s === today && "today", s === sel && "sel"].filter(Boolean).join(" ");
-    const marks = [...new Set(evs.map(e => col(e.c.color)))].slice(0, 4);
-    return `<button class="${cls}" data-a="day" data-v="${s}" aria-label="${+s.slice(8)} de ${D.months[+s.slice(5, 7) - 1]}${hol ? ", " + hol : ""}, ${evs.length} evento(s)"${s === sel ? ' aria-current="date"' : ""}><span>${+s.slice(8)}</span><div class="marks">${marks.map(c => `<i style="--c:${c}"></i>`).join("")}</div></button>`;
+    const cls = ["day", (i % 7 === 0 || hol) && "red", s.slice(0, 7) !== month && "out", s === today && "today", s === sel && "sel"].filter(Boolean).join(" ");
+    // No celular cada evento vira um ponto; em tela larga, uma etiqueta com o título.
+    const marks = evs.slice(0, 3).map(e => `<i style="--c:${col(e.c.color)}"><em>${esc(e.ev.t)}</em></i>`).join("") + (evs.length > 2 ? `<u>mais ${evs.length - 2}</u>` : "");
+    return `<button class="${cls}" data-a="day" data-v="${s}" aria-label="${+s.slice(8)} de ${D.months[+s.slice(5, 7) - 1]}${hol ? ", " + hol : ""}, ${evs.length} evento(s)"${s === sel ? ' aria-current="date"' : ""}><span>${+s.slice(8)}</span><div class="marks">${marks}</div></button>`;
   }).join("");
-  const evs = eventsOn(sel), hol = D.holiday(sel), wd = D.days[D.dow(sel)];
+  const evs = eventsOn(sel), hol = D.holiday(sel), wd = D.days[D.dow(sel)], soon = [];
+  for (let k = 1; k <= 30 && soon.length < 4; k++) { const d = D.add(sel, k); for (const e of eventsOn(d)) if (e.first && soon.length < 4) soon.push({ ...e, d }); }
+  const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
   $("#app").innerHTML = `<div class="sheet">
-  <header class="head"><button data-a="mon" data-v="-1" aria-label="Mês anterior">‹</button><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="mon" data-v="1" aria-label="Próximo mês">›</button></header>
+  <header class="head"><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="mon" data-v="-1" aria-label="Mês anterior">${icon("M14.5 5.5 8 12l6.5 6.5")}</button><button data-a="mon" data-v="1" aria-label="Próximo mês">${icon("M9.5 5.5 16 12l-6.5 6.5")}</button></header>
   ${installNote()}${offline ? `<p class="note">Sem conexão. Mostrando a última cópia salva neste aparelho.</p>` : ""}
-  <main class="main"><section class="grid" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
-  <section class="tear" aria-label="Eventos do dia"><div class="big${D.dow(sel) === 0 || hol ? " red" : ""}">${+sel.slice(8)}</div><div><p class="when">${wd[0].toUpperCase() + wd.slice(1)},<br>${D.months[+sel.slice(5, 7) - 1].toLowerCase()} de ${sel.slice(0, 4)}</p>${hol ? `<p class="hol">${hol}</p>` : ""}</div>
-  <div class="list">${evs.map(({ c, eid, ev, first }) => `<button class="ev" style="--c:${col(c.color)}" data-a="event" data-c="${esc(c.id)}" data-v="${esc(eid)}"><i></i><time>${ev.h && first ? esc(ev.h) : ev.h ? "segue" : "dia todo"}</time><span><b>${esc(ev.t)}</b><span class="sub">${esc(c.name)}${ev.loc ? "<br>" + esc(ev.loc) : ""}</span></span></button>`).join("")
-    || `<p class="empty">${cals.length ? "Nada marcado neste dia." : "Crie sua primeira agenda ou entre em uma com o código que você recebeu. Os dois ficam em Agendas."}</p>`}</div></section></main></div>
-  <nav class="bar"><div><button data-a="today">Hoje</button><button class="pri" data-a="new">Novo evento</button><button data-a="cals">Agendas</button></div></nav>`;
+  <main class="main"><section class="grid ${slide}" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
+  <section class="side" aria-label="Eventos do dia"><h2>${sel === today ? "Hoje, " : wd[0].toUpperCase() + wd.slice(1) + ", "}${+sel.slice(8)} de ${D.months[+sel.slice(5, 7) - 1].toLowerCase()}</h2>${hol ? `<p class="hol">${hol}</p>` : ""}
+  ${evs.map(e => line(e, e.ev.h && e.first ? esc(e.ev.h) + (e.ev.hf ? `<small>${esc(e.ev.hf)}</small>` : "") : e.ev.h ? "segue" : "Dia todo")).join("")
+    || `<p class="empty">${cals.length ? "Nada marcado neste dia." : "Crie sua primeira agenda ou entre em uma com o código que você recebeu. Os dois ficam em Agendas."}</p>`}
+  ${soon.length ? `<h3>A seguir</h3>${soon.map(e => line(e, `${+e.d.slice(8)} ${D.months[+e.d.slice(5, 7) - 1].slice(0, 3).toLowerCase()}<small>${esc(e.ev.h || D.days[D.dow(e.d)].slice(0, 3))}</small>`)).join("")}` : ""}</section></main></div>
+  <nav class="bar"><div><button data-a="today">${icon("M4 9.5h16M8 3.5v3M16 3.5v3M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z")}Hoje</button><button class="pri" data-a="new">${icon("M12 5v14M5 12h14")}Novo evento</button><button data-a="cals">${icon("M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 19.5c0-3.3 2.9-5.5 6.5-5.5s6.5 2.200 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.100.700 3.500 2.500 3.500 5")}Agendas</button></div></nav>`;
+  slide = "";
 }
 function login(up = !!invite) {
   $("#app").innerHTML = `<div class="login"><header><h1>Folhinha</h1><p>Sua agenda, compartilhada por código.</p></header>${installNote()}
@@ -58,7 +66,7 @@ function login(up = !!invite) {
 }
 const open = (title, body, form) => {
   const tag = form ? `form data-f="${form}"` : "div";
-  dlg.innerHTML = `<${tag} class="in"><div class="top"><h2>${esc(title)}</h2><button type="button" data-a="close">Fechar</button></div>${body}</${form ? "form" : "div"}>`;
+  dlg.innerHTML = `<${tag} class="in"><div class="top"><h2>${esc(title)}</h2><button type="button" class="x" data-a="close" aria-label="Fechar">${icon("M6 6l12 12M18 6 6 18")}</button></div>${body}</${form ? "form" : "div"}>`;
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 };
 const colorPick = v => `<fieldset class="cols"><legend class="sub">Cor</legend>${COLORS.map((c, i) => `<label style="--c:${c}"><input type="radio" name="color" value="${c}" aria-label="Cor ${i + 1}"${c === v ? " checked" : ""}></label>`).join("")}</fieldset>`;
@@ -74,10 +82,10 @@ function calDlg(id) {
   if (!mine(c)) return open(c.name, `<p>Agenda de ${esc(c.ownerName)}. ${c.edit ? "Você pode ver e editar os eventos." : "Você pode ver os eventos."}</p><button class="dan" data-a="leave" data-v="${esc(id)}" data-sure="Toque de novo para sair">Sair desta agenda</button>`);
   open(c.name, `<p>Quem digitar este código no app passa a acompanhar a agenda.</p><div class="code">${esc(showCode(c.code))}</div>
   <div class="acts"><button class="pri" data-a="share" data-v="${esc(id)}">Enviar convite</button><button class="sec" data-a="copy" data-v="${esc(id)}">Copiar código</button></div>
-  <label class="chk"><input type="checkbox" data-a="edit" data-v="${esc(id)}"${c.edit ? " checked" : ""}>Quem tem o código também pode editar eventos</label>
-  <div><b>Pessoas nesta agenda</b>${mem.map(([u, x]) => `<div class="row"><i style="--c:${col(c.color)}"></i><span>${esc(x.name)}</span><button class="dan" data-a="kick" data-c="${esc(id)}" data-v="${esc(u)}" data-sure="Confirmar">Remover</button></div>`).join("") || `<p class="sub">Ninguém entrou ainda.</p>`}</div>
+  <label class="chk sw">Quem tem o código também pode editar eventos<input type="checkbox" data-a="edit" data-v="${esc(id)}"${c.edit ? " checked" : ""}></label>
+  <div><b>Pessoas nesta agenda</b>${mem.map(([u, x]) => `<div class="row"><span class="av" aria-hidden="true">${initial(x.name)}</span><span>${esc(x.name)}</span><button class="dan" data-a="kick" data-c="${esc(id)}" data-v="${esc(u)}" data-sure="Confirmar">Remover</button></div>`).join("") || `<p class="sub">Ninguém entrou ainda.</p>`}</div>
   <p class="sub">Remover alguém também troca o código, para a pessoa não conseguir voltar.</p>
-  <div class="acts"><button class="sec" data-a="editcal" data-v="${esc(id)}">Mudar nome e cor</button><button class="sec" data-a="recode" data-v="${esc(id)}" data-sure="Toque de novo para trocar">Trocar código</button></div>
+  <div class="acts"><button class="sec" data-a="editcal" data-v="${esc(id)}">Nome e cor</button><button class="sec" data-a="recode" data-v="${esc(id)}" data-sure="Toque de novo para trocar">Trocar código</button></div>
   <button class="dan" data-a="delcal" data-v="${esc(id)}" data-sure="Toque de novo: apaga para todos">Excluir agenda</button>`);
 }
 const calForm = c => open(c ? "Mudar agenda" : "Criar agenda", `<input type="hidden" name="id" value="${esc(c?.id)}"><label>Nome<input name="name" required maxlength="40" placeholder="Família, trabalho, time…" value="${esc(c?.name)}"></label>${colorPick(col(c?.color))}<p class="err" role="alert"></p><button class="pri">${c ? "Salvar agenda" : "Criar agenda"}</button>`, "cal");
@@ -86,19 +94,21 @@ const joinForm = () => open("Entrar com código", `<label>Código da agenda<inpu
 function eventDlg(cid, eid) {
   const c = cals.find(c => c.id === cid), ev = c?.events?.[eid]; if (!ev) return;
   const rep = { day: "Repete todo dia", week: "Repete toda semana", month: "Repete todo mês", year: "Repete todo ano" }[ev.rep];
-  open(ev.t, `<p><b>${D.br(ev.d)}${ev.e && ev.e !== ev.d ? " até " + D.br(ev.e) : ""}</b><br>${ev.h ? esc(ev.h) + (ev.hf ? " às " + esc(ev.hf) : "") : "Dia todo"}${rep ? `<br>${rep}${ev.until ? " até " + D.br(ev.until) : ""}` : ""}</p>${ev.loc ? `<p>${esc(ev.loc)}</p>` : ""}${ev.notes ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(ev.notes)}</p>` : ""}<p class="sub">${esc(c.name)}. Marcado por ${esc(ev.by)}.</p>
+  open(ev.t, `<div class="det" style="--c:${col(c.color)}"><p><b>${D.br(ev.d)}${ev.e && ev.e !== ev.d ? " até " + D.br(ev.e) : ""}</b><br>${ev.h ? esc(ev.h) + (ev.hf ? " às " + esc(ev.hf) : "") : "Dia todo"}${rep ? `<br>${rep}${ev.until ? " até " + D.br(ev.until) : ""}` : ""}</p>${ev.loc ? `<p>${esc(ev.loc)}</p>` : ""}${ev.notes ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(ev.notes)}</p>` : ""}<p class="sub">${esc(c.name)}. Marcado por ${esc(ev.by)}.</p></div>
   ${canEdit(c) ? `<div class="acts"><button class="pri" data-a="editev" data-c="${esc(cid)}" data-v="${esc(eid)}">Editar</button><button class="sec" data-a="delev" data-c="${esc(cid)}" data-v="${esc(eid)}" data-sure="${ev.rep ? "Apagar toda a série?" : "Toque de novo"}">Excluir</button></div>` : ""}`);
 }
 function eventForm(cid, eid) {
   const list = cals.filter(canEdit);
   if (!list.length) { calForm(); return toast("Crie uma agenda para marcar eventos."); }
-  const ev = eid ? cals.find(c => c.id === cid).events[eid] : { d: sel };
+  const ev = eid ? cals.find(c => c.id === cid).events[eid] : { d: sel, h: sel === D.today() ? D.pad(Math.min(23, new Date().getHours() + 1)) + ":00" : "09:00" };
+  if (!eid && ev.h < "23") ev.hf = D.pad(+ev.h.slice(0, 2) + 1) + ":00";
   open(eid ? "Editar evento" : "Novo evento", `<input type="hidden" name="eid" value="${esc(eid)}"><input type="hidden" name="old" value="${esc(cid)}">
   <label>Título<input name="t" required maxlength="120" value="${esc(ev.t)}"></label>
   <label>Agenda<select name="cal">${list.map(c => `<option value="${esc(c.id)}"${c.id === cid ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
   <div class="two"><label>Começa em<input name="d" type="date" required value="${esc(ev.d)}"></label><label>Termina em<input name="e" type="date" value="${esc(ev.e || ev.d)}"></label></div>
-  <div class="two"><label>Hora<input name="h" type="time" value="${esc(ev.h)}"></label><label>Até<input name="hf" type="time" value="${esc(ev.hf)}"></label></div><p class="sub">Sem hora, o evento vale o dia todo.</p>
-  <div class="two"><label>Repetir<select name="rep">${[["", "Não repete"], ["day", "Todo dia"], ["week", "Toda semana"], ["month", "Todo mês"], ["year", "Todo ano"]].map(([v, n]) => `<option value="${v}"${(ev.rep || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select></label><label>Repetir até<input name="until" type="date" value="${esc(ev.until)}"></label></div>
+  <label class="chk sw">Dia todo<input type="checkbox" name="all" data-t="times"${ev.h ? "" : " checked"}></label>
+  <div class="two" id="times"${ev.h ? "" : " hidden"}><label>Hora<input name="h" type="time" value="${esc(ev.h)}"></label><label>Até<input name="hf" type="time" value="${esc(ev.hf)}"></label></div>
+  <div class="two"><label>Repetir<select name="rep" data-t="until">${[["", "Não repete"], ["day", "Todo dia"], ["week", "Toda semana"], ["month", "Todo mês"], ["year", "Todo ano"]].map(([v, n]) => `<option value="${v}"${(ev.rep || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select></label><label id="until"${ev.rep ? "" : " hidden"}>Repetir até<input name="until" type="date" value="${esc(ev.until)}"></label></div>
   <label>Local<input name="loc" maxlength="200" value="${esc(ev.loc)}"></label><label>Observações<textarea name="notes" maxlength="2000">${esc(ev.notes)}</textarea></label>
   <p class="err" role="alert"></p><button class="pri">Salvar evento</button>`, "event");
 }
@@ -114,7 +124,7 @@ async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Co
 const find = id => cals.find(c => c.id === id);
 const act = {
   day: v => { sel = v; month = v.slice(0, 7); render(); },
-  mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; render(); },
+  mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; render(); },
   today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
   event: (v, c) => eventDlg(c, v), editev: (v, c) => eventForm(c, v), editcal: v => calForm(find(v)),
@@ -151,7 +161,8 @@ const send = {
     const e = f.e || f.d;
     if (e < f.d) throw Error("A data final vem antes da inicial.");
     if (D.num(e) - D.num(f.d) > 366) throw Error("O evento pode durar no máximo um ano.");
-    if (f.hf && !f.h) throw Error("Informe a hora de início.");
+    if (f.all) f.h = f.hf = "";
+    else if (!f.h) throw Error("Informe a hora de início ou marque Dia todo.");
     if (f.hf && e === f.d && f.hf < f.h) throw Error("A hora final vem antes da inicial.");
     if (f.rep && f.until && f.until < f.d) throw Error("A repetição termina antes de começar.");
     const ev = { t: f.t.trim(), d: f.d, by: store.me.name };
@@ -165,6 +176,19 @@ const send = {
     sel = f.d; month = sel.slice(0, 7); await sync(); dlg.close(); toast("Evento salvo.");
   }
 };
+// Mostra só os campos que fazem sentido no formulário de evento.
+document.addEventListener("change", e => {
+  const t = e.target.dataset.t; if (!t) return;
+  $("#" + t).hidden = t === "times" ? e.target.checked : !e.target.value;
+  if (t === "times" && !e.target.checked && !$("[name=h]").value) $("[name=h]").value = "09:00";
+});
+// Deslizar o dedo sobre o mês passa para o anterior ou o próximo.
+let sw = null;
+document.addEventListener("touchstart", e => { const t = e.touches[0]; sw = e.touches.length === 1 && e.target.closest(".grid") ? [t.clientX, t.clientY] : null; }, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw[0], dy = t.clientY - sw[1]; sw = null;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > 2 * Math.abs(dy)) act.mon(dx < 0 ? 1 : -1);
+}, { passive: true });
 document.addEventListener("submit", async e => {
   e.preventDefault(); const b = $("button.pri", e.target), er = $(".err", e.target); b.disabled = true; er.textContent = "";
   try { await send[e.target.dataset.f](Object.fromEntries(new FormData(e.target))); } catch (x) { er.textContent = x.message; } finally { b.disabled = false; }
