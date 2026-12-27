@@ -19,6 +19,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import org.json.JSONObject;
 
 /** Abre a pasta "web", que vai dentro do APK, em tela cheia. */
 public class MainActivity extends Activity {
@@ -101,6 +102,13 @@ public class MainActivity extends Activity {
         public void abrirAjustes() {
             Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
             runOnUiThread(() -> startActivity(i));
+        }
+
+        @JavascriptInterface
+        public void google(String cliente) {
+            runOnUiThread(() -> LoginGoogle.abrir(MainActivity.this, cliente, (token, erro) ->
+                    web.evaluateJavascript("window.googleToken(" + (token == null ? "null" : JSONObject.quote(token)) + ","
+                            + (erro == null ? "null" : JSONObject.quote(erro)) + ")", null)));
         }
 
         private void pedirPermissao() {

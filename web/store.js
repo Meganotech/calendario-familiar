@@ -8,6 +8,9 @@ function rnd(n) { let o = ""; while (o.length < n) for (const b of crypto.getRan
 const cleanCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const showCode = c => c.slice(0, 4) + "-" + c.slice(4);
 
+const msgKey = () => Date.now().toString(36).padStart(9, "0") + rnd(6); // a ordem das chaves é a ordem do tempo
+const sortMsgs = o => Object.entries(o || {}).map(([k, x]) => ({ ...x, k })).sort((a, b) => a.t - b.t);
+
 class Cloud {
   constructor(c) { this.key = c.apiKey; this.db = c.databaseURL.replace(/\/+$/, ""); this.s = LS.get("sessao"); }
   get me() { return this.s && { uid: this.s.uid, name: this.s.name, email: this.s.email }; }
@@ -32,6 +35,12 @@ class Cloud {
     await this.id("update", { idToken: j.idToken, displayName: name });
   }
   async signIn(email, password) { this.start(await this.id("signInWithPassword", { email, password, returnSecureToken: true })); }
+  // Troca a confirmação do Google por uma sessão do app. Mesmo e-mail continua sendo a mesma conta.
+  async signInGoogle(idToken) {
+    const j = await this.id("signInWithIdp", { postBody: "id_token=" + encodeURIComponent(idToken) + "&providerId=google.com", requestUri: "http://localhost", returnSecureToken: true, returnIdpCredential: true });
+    if (!j.idToken) throw Error(j.needConfirmation ? "Este e-mail já tem conta com senha. Entre com e-mail e senha." : "O Google não confirmou o acesso. Tente de novo.");
+    this.start(j);
+  }
   reset(email) { return this.id("sendOobCode", { requestType: "PASSWORD_RESET", email }); }
   signOut() { this.s = null; LS.set("sessao", null); LS.set("copia", null); }
   async token() {
@@ -42,9 +51,9 @@ class Cloud {
     Object.assign(this.s, { t: j.id_token, rt: j.refresh_token, x: Date.now() + j.expires_in * 1000 }); LS.set("sessao", this.s);
     return this.s.t;
   }
-  async req(method, path, body) {
+  async req(method, path, body, query = "") {
     let r;
-    try { r = await fetch(`${this.db}/${path}.json?auth=${await this.token()}`, { method, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    try { r = await fetch(`${this.db}/${path}.json?auth=${await this.token()}${query}`, { method, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch (e) { throw e instanceof TypeError ? Error("Sem conexão. Confira a internet e tente de novo.") : e; }
     const j = await r.json().catch(() => null);
     if (!r.ok) { const e = Error(/denied/i.test(j?.error) ? "Você não tem permissão para fazer isso." : "Erro no servidor: " + (j?.error || r.status)); e.denied = /denied/i.test(j?.error); throw e; }
@@ -69,7 +78,7 @@ class Cloud {
     return id;
   }
   updateCal(id, p) { return this.req("PATCH", "cals/" + id, p); }
-  async delCal(c) { await this.req("DELETE", "codes/" + c.code); await this.req("DELETE", "cals/" + c.id); await this.req("DELETE", `users/${this.me.uid}/cals/${c.id}`); }
+  async delCal(c) { await this.req("DELETE", "chats/" + c.id); await this.req("DELETE", "codes/" + c.code); await this.req("DELETE", "cals/" + c.id); await this.req("DELETE", `users/${this.me.uid}/cals/${c.id}`); }
   async newCode(c) { const code = rnd(8); await this.req("PUT", "codes/" + code, c.id); await this.req("PATCH", "cals/" + c.id, { code }); await this.req("DELETE", "codes/" + c.code); }
   async join(code) {
     const id = await this.req("GET", "codes/" + code), { uid, name } = this.me;
@@ -84,6 +93,10 @@ class Cloud {
   async removeMember(c, uid) { await this.newCode(c); await this.req("DELETE", `cals/${c.id}/members/${uid}`); }
   saveEvent(cal, eid, ev) { return this.req("PUT", `cals/${cal}/events/${eid}`, ev); }
   delEvent(cal, eid) { return this.req("DELETE", `cals/${cal}/events/${eid}`); }
+  // Conversa da agenda: as últimas n mensagens, da mais antiga para a mais nova.
+  async messages(cal, n) { return sortMsgs(await this.req("GET", "chats/" + cal, undefined, `&orderBy=%22%24key%22&limitToLast=${n}`)); }
+  sendMsg(cal, m) { return this.req("PUT", `chats/${cal}/${msgKey()}`, { u: this.me.uid, n: this.me.name.slice(0, 80), m, t: { ".sv": "timestamp" } }); }
+  delMsg(cal, k) { return this.req("DELETE", `chats/${cal}/${k}`); }
 }
 
 class Demo {
@@ -102,6 +115,11 @@ class Demo {
       },
       others: { "CORALDEM": { id: "cor", name: "Ensaios do coral", color: "#7b3fa0", owner: "y", ownerName: "Lúcia", code: "", edit: false, members: { eu: { name: "Você" } }, events: { e6: ev("Ensaio geral", a(1), { h: "18:00", hf: "20:00", loc: "Salão paroquial", by: "Lúcia" }) } } }
     };
+    const min = n => Date.now() - n * 60000;
+    this.data.chats ||= {
+      fam: { a1: { u: "b", n: "Bia", m: "Quem leva a sobremesa no almoço?", t: min(1500) }, a2: { u: "eu", n: "Você", m: "Eu levo um pudim.", t: min(1490) }, a3: { u: "c", n: "Caio", m: "Vou chegar umas 12h40, podem começar sem mim.", t: min(42) }, a4: { u: "b", n: "Bia", m: "Tranquilo, a gente espera.", t: min(38) } },
+      fut: { b1: { u: "z", n: "Rafa", m: "Quinta tem jogo, confirmem até quarta!", t: min(300) } }
+    };
   }
   save() { LS.set("demo", this.data); }
   cached() { return []; }
@@ -119,5 +137,16 @@ class Demo {
   async removeMember(c, uid) { delete this.data.cals[c.id].members[uid]; await this.newCode(c); }
   async saveEvent(cal, eid, ev) { this.data.cals[cal].events[eid] = ev; this.save(); }
   async delEvent(cal, eid) { delete this.data.cals[cal].events[eid]; this.save(); }
+  async messages(cal, n) { return sortMsgs(this.data.chats[cal]).slice(-n); }
+  async sendMsg(cal, m) {
+    const c = this.data.chats[cal] ||= {}, x = this.data.cals[cal];
+    c[msgKey()] = { u: "eu", n: "Você", m, t: Date.now() }; this.save();
+    const who = x.owner !== "eu" ? [x.owner, x.ownerName] : Object.entries(x.members || {}).map(([u, p]) => [u, p.name])[0];
+    if (who) setTimeout(() => { c[msgKey()] = { u: who[0], n: who[1], m: "Recebi! (resposta automática da demonstração)", t: Date.now() }; this.save(); }, 3000);
+  }
+  async delMsg(cal, k) { delete this.data.chats[cal][k]; this.save(); }
   signOut() { LS.set("demo", null); }
+  async signUp() {}
+  async signIn() {}
+  async reset() {}
 }

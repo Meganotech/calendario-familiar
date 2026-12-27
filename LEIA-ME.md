@@ -1,4 +1,4 @@
-# Folhinha
+# Calendário Familiar
 
 Calendário compartilhado por código, para Android (APK) e iPhone (instalado pelo Safari).
 
