@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } },
+    "codes": { "$code": {
+      ".read": "auth != null",
+      ".write": "auth != null && ((!data.exists() && root.child('cals').child(newData.val()).child('owner').val() === auth.uid) || (data.exists() && !newData.exists() && root.child('cals').child(data.val()).child('owner').val() === auth.uid))",
+      ".validate": "newData.isString() && $code.length === 8"
+    } },
+    "cals": { "$id": {
+      ".read": "auth != null && (data.child('owner').val() === auth.uid || data.child('members').child(auth.uid).exists())",
+      ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)",
+      ".validate": "newData.hasChildren(['name','owner','code']) && (!data.exists() || newData.child('owner').val() === data.child('owner').val())",
+      "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+      "edit": { ".validate": "newData.isBoolean()" },
+      "members": { "$uid": {
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.child('code').val() === data.parent().parent().child('code').val())",
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 80"
+      } },
+      "events": { "$eid": {
+        ".write": "auth != null && data.parent().parent().child('edit').val() === true && data.parent().parent().child('members').child(auth.uid).exists()",
+        ".validate": "newData.child('t').isString() && newData.child('t').val().length <= 120 && newData.child('d').isString() && newData.child('d').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+      } }
+    } }
+  }
+}

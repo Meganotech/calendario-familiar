@@ -1,0 +1,4 @@
+chave-apk.txt
+*.p12
+build/
+.gradle/
