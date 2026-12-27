@@ -30,8 +30,9 @@ function installNote() {
   return "";
 }
 const alarmPick = v => Alarm.options.map(([k, n]) => `<option value="${k}"${k === String(v) ? " selected" : ""}>${n}</option>`).join("");
+const syncWidget = () => Widget.sync(cals.filter(c => !hidden.has(c.id)), !!store.me);
 function render() {
-  Alarm.sync(cals, !!store.me);
+  Alarm.sync(cals, !!store.me); syncWidget();
   if (drag) return; // não redesenha no meio do arrasto
   if (!store.me) return login();
   const [y, m] = month.split("-").map(Number), first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), today = D.today();
@@ -101,6 +102,7 @@ function meDlg() {
   }).join("")}</div>` : "";
   open("Seu perfil", `<div class="who"><span class="av" aria-hidden="true">${initial(store.me.name)}</span><span><b>${esc(store.me.name)}</b><br><span class="sub">${esc(store.me.email)}</span></span></div>
   ${group("Suas agendas", cals.filter(mine))}${group("Agendas de outras pessoas", cals.filter(c => !mine(c)))}${cals.length ? "" : `<p class="sub">Você ainda não está em nenhuma agenda.</p>`}
+  ${store.demo || Widget.native ? `<button class="sec" data-a="widgets">Widgets para a tela inicial</button>` : ""}
   <button class="sec" data-a="ring">Testar o despertador</button>${Alarm.native && !window.AndroidApp.podeAvisar() ? `<button class="lnk" data-a="perm">Liberar notificações no Android</button>` : ""}
   ${store.demo ? `<div class="acts"><button class="sec" data-a="entry">Ver a tela de entrada</button><button class="sec" data-a="out">Recomeçar</button></div>` : `<p class="sub">Suas agendas ficam guardadas na conta e voltam quando você entrar de novo.</p><button class="sec" data-a="out" data-sure="Toque de novo para sair">Sair da conta</button>`}`);
 }
@@ -148,6 +150,16 @@ async function pullChat(end) {
 setInterval(() => { if (!document.hidden) pullChat(); }, 4000);
 dlg.addEventListener("close", () => { if (chatId) { chatId = null; render(); } });
 
+// Amostras dos widgets, feitas com os mesmos dados que vão para o Android.
+function widgetsDlg() {
+  const today = D.today(), w = Widget.build(cals.filter(c => !hidden.has(c.id)), true), [y, m] = today.split("-").map(Number);
+  const first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), n = Math.ceil((D.dow(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
+  const mes = `<div class="wg"><p><b>${D.months[m - 1]}</b><span>${y}</span></p><div class="wgm">${["D","S","T","Q","Q","S","S"].map(d => `<em>${d}</em>`).join("")}${Array.from({ length: n }, (_, i) => { const s = D.add(from, i); return `<div class="${s.slice(0, 7) !== today.slice(0, 7) ? "out " : ""}${s === today ? "now " : ""}${i % 7 === 0 || w.fer.includes(s) ? "red" : ""}"><span>${+s.slice(8)}</span>${(w.dias[s] || []).slice(0, 2).map(e => `<i style="--c:${e[2]}">${esc(e[0])}</i>`).join("")}</div>`; }).join("")}</div></div>`;
+  const next = Object.entries(w.dias).filter(([s]) => s >= today).flatMap(([s, l]) => l.map((e, i) => [s, e, i])).slice(0, 4);
+  const lista = `<div class="wg"><p><b>Próximos eventos</b></p>${next.map(([s, e, i]) => `<div class="wgl"><strong>${i ? "" : +s.slice(8)}<small>${i ? "" : D.days[D.dow(s)].slice(0, 3)}</small></strong><i style="--c:${e[2]}"></i><span><b>${esc(e[0])}</b><small>${e[1] ? esc(e[1]) : "Dia todo"}, ${esc(e[3])}</small></span></div>`).join("") || `<p class="sub">Nada marcado.</p>`}</div>`;
+  open("Widgets", `<p class="sub">Veja a agenda na tela inicial do celular, sem abrir o app. Quem olhar a tela do seu celular também vê os eventos.</p>
+  ${mes}<button class="pri" data-a="pin" data-v="mes">Adicionar o mês</button>${lista}<button class="pri" data-a="pin" data-v="lista">Adicionar os próximos eventos</button>`);
+}
 function lookDlg() {
   const { id, mode } = Theme.saved, dark = Theme.apply();
   open("Aparência", `<fieldset class="pals" aria-label="Cor do fundo">${Theme.list.map(p => { const c = Theme.colors(p, dark); return `<label><input type="radio" name="pal" value="${p.id}" data-look="id"${p.id === id ? " checked" : ""}><i style="--p:${c.paper};--d:${c.pri}"></i>${p.name}</label>`; }).join("")}</fieldset>
@@ -208,6 +220,7 @@ async function sync() {
   const snap = () => JSON.stringify([cals, offline, cals.map(c => unread(c.id))]), was = snap();
   try { cals = await store.load(); offline = false; await pullChats(); } catch (e) { offline = true; }
   if (store.me && was !== snap()) render(); // só redesenha se algo mudou
+  if (!offline) window.AndroidApp?.pronto?.(); // avisa a atualização em segundo plano
 }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Copiado."); } catch { toast("Não deu para copiar. Segure o dedo no código para selecionar."); } }
 const find = id => cals.find(c => c.id === id);
@@ -218,7 +231,12 @@ const act = {
   },
   hide: () => { const p = $("#side"); if (!p) return; p.classList.remove("enter"); p.style.transition = "transform .2s ease-in, opacity .2s"; p.style.transform = "translateY(100%)"; p.style.opacity = 0; panel = ""; setTimeout(render, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200); },
   mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; panel = ""; render(); },
-  today: () => { sel = D.today(); month = sel.slice(0, 7); render(); }, new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, chats: chatsDlg, chat: chatDlg,
+  today: () => { sel = D.today(); month = sel.slice(0, 7); render(); }, new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, widgets: widgetsDlg,
+  pin: v => {
+    if (store.demo) return toast("No app Android, este botão coloca o widget na tela inicial.");
+    if (!window.AndroidApp.fixar(v)) toast("Segure o dedo na tela inicial do celular, toque em Widgets e procure Calendário Familiar.");
+  },
+  chats: chatsDlg, chat: chatDlg,
   pick: (v, c, el) => { const b = el.nextElementSibling; b.hidden = !b.hidden; },
   delmsg: async v => { await store.delMsg(chatId, v); await pullChat(true); }, ring: () => { Alarm.test(); if (Alarm.native) toast("Vai tocar em 10 segundos. Bloqueie a tela para ver como aparece."); }, perm: () => window.AndroidApp.abrirAjustes(), cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
@@ -283,7 +301,7 @@ document.addEventListener("change", e => {
   if (e.target.dataset.alarm) { Alarm.set(...e.target.dataset.alarm.split("/"), e.target.value); render(); toast(e.target.value === "" ? "Despertador desligado." : "Despertador ligado."); return askNotify(); }
   const look = e.target.dataset.look;
   if (look) { // aplica na hora; as amostras acompanham o claro e o escuro
-    const dark = Theme.save({ [look]: e.target.value });
+    const dark = Theme.save({ [look]: e.target.value }); syncWidget();
     if (look === "mode") document.querySelectorAll(".pals i").forEach((el, n) => { const c = Theme.colors(Theme.list[n], dark); el.style.cssText = `--p:${c.paper};--d:${c.pri}`; });
     return;
   }
@@ -331,6 +349,10 @@ document.addEventListener("submit", async e => {
 async function enter() { render(); await sync(); if (invite) joinForm(); }
 // O botão Voltar do Android fecha a janela aberta antes de sair do app.
 window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(); return true; } if (!dlg.open && $(".login form")) { login(); return true; } if (!dlg.open && panel) { act.hide(); return true; } if (dlg.open) { dlg.close(); return true; } return false; };
+
+// Toques nos widgets do Android.
+window.abrirDia = d => { if (!store.me || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return; dlg.close(); sel = d; month = d.slice(0, 7); panel = "new"; render(); };
+window.novoEvento = () => { if (!store.me) return; dlg.close(); sel = D.today(); eventForm(); };
 
 render(); if (store.me) enter();
 if (!store.demo) {

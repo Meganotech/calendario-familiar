@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/fundo" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_fundo" android:contentDescription="@null" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:orientation="horizontal">
+<TextView android:id="@+id/titulo" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingStart="8dp" android:fontFamily="serif" android:textSize="20sp" android:maxLines="1" android:ellipsize="end" android:text="Calendário" /><ImageView android:id="@+id/antes" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/ic_antes" android:contentDescription="Mês anterior" /><ImageView android:id="@+id/depois" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/ic_depois" android:contentDescription="Próximo mês" /><ImageView android:id="@+id/mais" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/ic_mais" android:contentDescription="Novo evento" />
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingBottom="2dp">
+<TextView android:id="@+id/s0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="D" />
+<TextView android:id="@+id/s1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="S" />
+<TextView android:id="@+id/s2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="T" />
+<TextView android:id="@+id/s3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="Q" />
+<TextView android:id="@+id/s4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="Q" />
+<TextView android:id="@+id/s5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="S" />
+<TextView android:id="@+id/s6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textSize="12sp" android:text="S" />
+</LinearLayout>
+<TextView android:id="@+id/aviso" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="6dp" android:gravity="center" android:textSize="14sp" android:text="Abra o app e entre na sua conta para ver os eventos." />
+<LinearLayout android:id="@+id/semanas" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
+</LinearLayout></FrameLayout>

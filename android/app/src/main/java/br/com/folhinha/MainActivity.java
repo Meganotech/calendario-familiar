@@ -13,62 +13,62 @@ import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import org.json.JSONObject;
 
 /** Abre a pasta "web", que vai dentro do APK, em tela cheia. */
 public class MainActivity extends Activity {
-    // Domínio reservado pelo Android para arquivos do próprio app.
-    private static final String HOST = "appassets.androidplatform.net";
+    static volatile boolean aberta;
     private WebView web;
+    private boolean pronta;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        web = new WebView(this);
-        setContentView(web);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.addJavascriptInterface(new Bridge(), "AndroidApp");
-        web.setWebViewClient(new WebViewClient() {
+        web = Pagina.criar(this, new Bridge(), new Pagina.Links() {
             @Override
-            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                Uri u = r.getUrl();
-                if (!HOST.equals(u.getHost())) return null;
-                String p = u.getPath() == null ? "" : u.getPath().replaceFirst("^/", "");
+            public void abrir(Uri u) {
                 try {
-                    return new WebResourceResponse(mime(p), "utf-8", getAssets().open(p));
-                } catch (IOException e) {
-                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
-                            new ByteArrayInputStream(new byte[0]));
-                }
+                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                } catch (ActivityNotFoundException ignored) { }
             }
 
             @Override
-            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (HOST.equals(r.getUrl().getHost())) return false;
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
-                } catch (ActivityNotFoundException ignored) { }
-                return true;
+            public void carregou() {
+                pronta = true;
+                atender(getIntent());
             }
         });
-        web.loadUrl("https://" + HOST + "/index.html");
+        setContentView(web);
+        AtualizaJob.agendar(this);
     }
 
-    private static String mime(String p) {
-        if (p.endsWith(".html")) return "text/html";
-        if (p.endsWith(".js")) return "text/javascript";
-        if (p.endsWith(".css")) return "text/css";
-        if (p.endsWith(".png")) return "image/png";
-        if (p.endsWith(".webmanifest")) return "application/manifest+json";
-        return "application/octet-stream";
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (pronta) atender(i);
+    }
+
+    /** Toque em um dia ou no "+" de um widget. */
+    private void atender(Intent i) {
+        String dia = i.getStringExtra("dia");
+        if (dia != null) web.evaluateJavascript("window.abrirDia(" + JSONObject.quote(dia) + ")", null);
+        else if (i.getBooleanExtra("novo", false)) web.evaluateJavascript("window.novoEvento()", null);
+        i.removeExtra("dia");
+        i.removeExtra("novo");
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        aberta = true;
+    }
+
+    @Override
+    protected void onStop() {
+        aberta = false;
+        super.onStop();
     }
 
     @Override
@@ -79,6 +79,13 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        public void widget(String json) { Widgets.guardar(MainActivity.this, json); }
+
+        /** Pede ao Android para colocar o widget; devolve false se a tela inicial não aceitar. */
+        @JavascriptInterface
+        public boolean fixar(String qual) { return Widgets.fixar(MainActivity.this, qual); }
+
         /** Recebe os próximos toques, já calculados pelo app, e agenda no Android. */
         @JavascriptInterface
         public void alarmes(String json) {

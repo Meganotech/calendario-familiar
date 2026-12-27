@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/dia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp">
+<FrameLayout android:layout_width="match_parent" android:layout_height="21dp">
+<ImageView android:id="@+id/hoje" android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/widget_circulo" android:visibility="invisible" android:contentDescription="@null" />
+<TextView android:id="@+id/numero" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:includeFontPadding="false" android:textSize="13sp" />
+</FrameLayout>
+<TextView android:id="@+id/pontos" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:includeFontPadding="false" android:textSize="13sp" android:visibility="gone" />
+<TextView android:id="@+id/e0" android:layout_width="match_parent" android:layout_height="13dp" android:layout_marginBottom="1dp" android:paddingStart="2dp" android:paddingEnd="1dp" android:gravity="center_vertical" android:includeFontPadding="false" android:textSize="9sp" android:singleLine="true" android:ellipsize="none" android:visibility="gone" />
+<TextView android:id="@+id/e1" android:layout_width="match_parent" android:layout_height="13dp" android:layout_marginBottom="1dp" android:paddingStart="2dp" android:paddingEnd="1dp" android:gravity="center_vertical" android:includeFontPadding="false" android:textSize="9sp" android:singleLine="true" android:ellipsize="none" android:visibility="gone" />
+<TextView android:id="@+id/e2" android:layout_width="match_parent" android:layout_height="13dp" android:layout_marginBottom="1dp" android:paddingStart="2dp" android:paddingEnd="1dp" android:gravity="center_vertical" android:includeFontPadding="false" android:textSize="9sp" android:singleLine="true" android:ellipsize="none" android:visibility="gone" />
+<TextView android:id="@+id/e3" android:layout_width="match_parent" android:layout_height="13dp" android:layout_marginBottom="1dp" android:paddingStart="2dp" android:paddingEnd="1dp" android:gravity="center_vertical" android:includeFontPadding="false" android:textSize="9sp" android:singleLine="true" android:ellipsize="none" android:visibility="gone" />
+</LinearLayout>
