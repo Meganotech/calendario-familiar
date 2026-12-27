@@ -29,7 +29,9 @@ function installNote() {
   if (/Android/.test(navigator.userAgent)) return `<p class="note"><a href="folhinha.apk">Baixar o app para Android</a></p>`;
   return "";
 }
+const alarmPick = v => Alarm.options.map(([k, n]) => `<option value="${k}"${k === String(v) ? " selected" : ""}>${n}</option>`).join("");
 function render() {
+  Alarm.sync(cals, !!store.me);
   if (!store.me) return login();
   const [y, m] = month.split("-").map(Number), first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), today = D.today();
   const weeks = Math.ceil((D.dow(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7);
@@ -42,7 +44,7 @@ function render() {
   }).join("");
   const evs = eventsOn(sel), hol = D.holiday(sel), wd = D.days[D.dow(sel)], soon = [];
   for (let k = 1; k <= 30 && soon.length < 4; k++) { const d = D.add(sel, k); for (const e of eventsOn(d)) if (e.first && soon.length < 4) soon.push({ ...e, d }); }
-  const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
+  const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}${Alarm.get(e.c.id, e.eid) !== "" ? icon("M6 9.5a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500ZM10 19.500a2.200 2.200 0 0 0 4 0") : ""}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
   $("#app").innerHTML = `<div class="sheet">
   <header class="head"><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="me" aria-label="Seu perfil">${icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20c.600-3.600 3.700-5.500 7.500-5.500s6.900 1.900 7.500 5.500")}</button><button data-a="look" aria-label="Aparência">${icon("M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.900 1.900-1.800 0-1.300-1-1.500-1-2.600 0-.900.700-1.600 1.700-1.600h2.200c2 0 3.700-1.600 3.700-3.900 0-4-3.800-7.100-8.500-7.100ZM7.500 12v.01M9.500 8v.01M14 7.500v.01M17 10.500v.01")}</button><button data-a="mon" data-v="-1" aria-label="Mês anterior">${icon("M14.5 5.5 8 12l6.5 6.5")}</button><button data-a="mon" data-v="1" aria-label="Próximo mês">${icon("M9.5 5.5 16 12l-6.5 6.5")}</button></header>
   ${installNote()}${offline ? `<p class="note">Sem conexão. Mostrando a última cópia salva neste aparelho.</p>` : ""}
@@ -76,7 +78,14 @@ function calsDlg() {
   <div class="acts"><button class="pri" data-a="newcal">Criar agenda</button><button class="sec" data-a="join">Entrar com código</button></div>`);
 }
 function meDlg() {
+  const group = (title, list) => list.length ? `<div><h3 class="grp">${title}</h3>${list.map(c => {
+    const n = Object.keys(c.members || {}).length;
+    const what = mine(c) ? (n ? `Compartilhada com ${n} ${n === 1 ? "pessoa" : "pessoas"}` : "Só você, ainda não compartilhada") : `De ${esc(c.ownerName)}. ${c.edit ? "Você vê e edita" : "Você só vê"}`;
+    return `<button class="conn" style="--c:${col(c.color)}" data-a="cal" data-v="${esc(c.id)}"><i></i><span><b>${esc(c.name)}</b><br><span class="sub">${what}</span></span>${icon("M9.5 5.5 16 12l-6.5 6.5")}</button>`;
+  }).join("")}</div>` : "";
   open("Seu perfil", `<div class="who"><span class="av" aria-hidden="true">${initial(store.me.name)}</span><span><b>${esc(store.me.name)}</b><br><span class="sub">${esc(store.me.email)}</span></span></div>
+  ${group("Suas agendas", cals.filter(mine))}${group("Agendas de outras pessoas", cals.filter(c => !mine(c)))}${cals.length ? "" : `<p class="sub">Você ainda não está em nenhuma agenda.</p>`}
+  <button class="sec" data-a="ring">Testar o despertador</button>${Alarm.native && !window.AndroidApp.podeAvisar() ? `<button class="lnk" data-a="perm">Liberar notificações no Android</button>` : ""}
   ${store.demo ? `<button class="sec" data-a="out">Recomeçar demonstração</button>` : `<p class="sub">Suas agendas ficam guardadas na conta e voltam quando você entrar de novo.</p><button class="sec" data-a="out" data-sure="Toque de novo para sair">Sair da conta</button>`}`);
 }
 function lookDlg() {
@@ -100,10 +109,16 @@ function calDlg(id) {
 const calForm = c => open(c ? "Mudar agenda" : "Criar agenda", `<input type="hidden" name="id" value="${esc(c?.id)}"><label>Nome<input name="name" required maxlength="40" placeholder="Família, trabalho, time…" value="${esc(c?.name)}"></label>${colorPick(col(c?.color))}<p class="err" role="alert"></p><button class="pri">${c ? "Salvar agenda" : "Criar agenda"}</button>`, "cal");
 const joinForm = () => open("Entrar com código", `<label>Código da agenda<input name="code" required autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345" value="${invite ? esc(showCode(invite)) : ""}"></label><p class="err" role="alert"></p><button class="pri">Entrar na agenda</button>`, "join");
 
+function alarmHint(ev) {
+  const where = Alarm.native ? "Toca só neste celular, mesmo com o app fechado." : store.demo ? "No Android, toca mesmo com o app fechado. Nesta demonstração, só com a página aberta." : "Neste aparelho, toca só com o app aberto na tela.";
+  return `<p class="sub">${ev && !ev.h ? "Em evento de dia todo, conta a partir das 8h. " : ""}${where}</p>`;
+}
 function eventDlg(cid, eid) {
   const c = cals.find(c => c.id === cid), ev = c?.events?.[eid]; if (!ev) return;
   const rep = { day: "Repete todo dia", week: "Repete toda semana", month: "Repete todo mês", year: "Repete todo ano" }[ev.rep];
   open(ev.t, `<div class="det" style="--c:${col(c.color)}"><p><b>${D.br(ev.d)}${ev.e && ev.e !== ev.d ? " até " + D.br(ev.e) : ""}</b><br>${ev.h ? esc(ev.h) + (ev.hf ? " às " + esc(ev.hf) : "") : "Dia todo"}${rep ? `<br>${rep}${ev.until ? " até " + D.br(ev.until) : ""}` : ""}</p>${ev.loc ? `<p>${esc(ev.loc)}</p>` : ""}${ev.notes ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(ev.notes)}</p>` : ""}<p class="sub">${esc(c.name)}. Marcado por ${esc(ev.by)}.</p></div>
+  <label>Despertador<select data-alarm="${esc(cid)}/${esc(eid)}">${alarmPick(Alarm.get(cid, eid))}</select></label>
+  ${alarmHint(ev)}
   ${canEdit(c) ? `<div class="acts"><button class="pri" data-a="editev" data-c="${esc(cid)}" data-v="${esc(eid)}">Editar</button><button class="sec" data-a="delev" data-c="${esc(cid)}" data-v="${esc(eid)}" data-sure="${ev.rep ? "Apagar toda a série?" : "Toque de novo"}">Excluir</button></div>` : ""}`);
 }
 function eventForm(cid, eid) {
@@ -118,10 +133,13 @@ function eventForm(cid, eid) {
   <label class="chk sw">Dia todo<input type="checkbox" name="all" data-t="times"${ev.h ? "" : " checked"}></label>
   <div class="two" id="times"${ev.h ? "" : " hidden"}><label>Hora<input name="h" type="time" value="${esc(ev.h)}"></label><label>Até<input name="hf" type="time" value="${esc(ev.hf)}"></label></div>
   <div class="two"><label>Repetir<select name="rep" data-t="until">${[["", "Não repete"], ["day", "Todo dia"], ["week", "Toda semana"], ["month", "Todo mês"], ["year", "Todo ano"]].map(([v, n]) => `<option value="${v}"${(ev.rep || "") === v ? " selected" : ""}>${n}</option>`).join("")}</select></label><label id="until"${ev.rep ? "" : " hidden"}>Repetir até<input name="until" type="date" value="${esc(ev.until)}"></label></div>
+  <label>Despertador<select name="al">${alarmPick(eid ? Alarm.get(cid, eid) : "")}</select></label>
   <label>Local<input name="loc" maxlength="200" value="${esc(ev.loc)}"></label><label>Observações<textarea name="notes" maxlength="2000">${esc(ev.notes)}</textarea></label>
   <p class="err" role="alert"></p><button class="pri">Salvar evento</button>`, "event");
 }
 
+// Sem a permissão de notificações o Android não deixa o despertador aparecer.
+function askNotify() { setTimeout(() => { if (Alarm.native && Alarm.queue.length && !window.AndroidApp.podeAvisar()) toast("Libere as notificações do Folhinha para o despertador tocar. O atalho está no seu perfil."); }, 6000); }
 // ---------- Ações ----------
 async function sync() {
   if (!store.me) return;
@@ -134,10 +152,10 @@ const find = id => cals.find(c => c.id === id);
 const act = {
   day: v => { sel = v; month = v.slice(0, 7); render(); },
   mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; render(); },
-  today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
+  today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, ring: () => { Alarm.test(); if (Alarm.native) toast("Vai tocar em 10 segundos. Bloqueie a tela para ver como aparece."); }, perm: () => window.AndroidApp.abrirAjustes(), cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
   event: (v, c) => eventDlg(c, v), editev: (v, c) => eventForm(c, v), editcal: v => calForm(find(v)),
-  delev: async (v, c) => { await store.delEvent(c, v); dlg.close(); await sync(); toast("Evento excluído."); },
+  delev: async (v, c) => { await store.delEvent(c, v); Alarm.set(c, v, ""); dlg.close(); await sync(); toast("Evento excluído."); },
   edit: async (v, c, el) => { try { await store.updateCal(v, { edit: el.checked }); await sync(); } catch (e) { el.checked = !el.checked; throw e; } },
   recode: async v => { await store.newCode(find(v)); await sync(); calDlg(v); toast("Código trocado. Quem já entrou continua."); },
   kick: async (v, c) => { await store.removeMember(find(c), v); await sync(); calDlg(c); toast("Pessoa removida e código trocado."); },
@@ -181,12 +199,14 @@ const send = {
     if (ev.rep && f.until) ev.until = f.until;
     const eid = f.eid || rnd(12), before = f.eid && find(f.old)?.events[f.eid]; if (before) ev.by = before.by;
     await store.saveEvent(f.cal, eid, ev);
-    if (f.eid && f.old !== f.cal) await store.delEvent(f.old, eid);
-    sel = f.d; month = sel.slice(0, 7); await sync(); dlg.close(); toast("Evento salvo.");
+    if (f.eid && f.old !== f.cal) { await store.delEvent(f.old, eid); Alarm.set(f.old, eid, ""); }
+    Alarm.set(f.cal, eid, f.al);
+    sel = f.d; month = sel.slice(0, 7); await sync(); render(); dlg.close(); askNotify(); toast("Evento salvo.");
   }
 };
 // Mostra só os campos que fazem sentido no formulário de evento.
 document.addEventListener("change", e => {
+  if (e.target.dataset.alarm) { Alarm.set(...e.target.dataset.alarm.split("/"), e.target.value); render(); toast(e.target.value === "" ? "Despertador desligado." : "Despertador ligado."); return askNotify(); }
   const look = e.target.dataset.look;
   if (look) { // aplica na hora; as amostras acompanham o claro e o escuro
     const dark = Theme.save({ [look]: e.target.value });
@@ -210,7 +230,7 @@ document.addEventListener("submit", async e => {
 });
 async function enter() { render(); await sync(); if (invite) joinForm(); }
 // O botão Voltar do Android fecha a janela aberta antes de sair do app.
-window.voltar = () => { if (dlg.open) { dlg.close(); return true; } return false; };
+window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(); return true; } if (dlg.open) { dlg.close(); return true; } return false; };
 
 render(); if (store.me) enter();
 if (!store.demo) {

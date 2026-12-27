@@ -93,6 +93,14 @@ textarea{min-height:84px;resize:vertical}
 .row button{text-align:left}.row b{font-weight:600}
 .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--tint);font-weight:600;font-size:15px}
 .who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;overflow-wrap:anywhere}.who .av{width:52px;height:52px;font-size:21px}
+.ring{justify-items:center;text-align:center;padding-top:34px}
+.ring svg{width:54px;height:54px;color:var(--pri);transform-origin:50% 10%;animation:ring 1s ease-in-out infinite}
+@keyframes ring{0%,60%,100%{transform:none}10%,30%,50%{transform:rotate(12deg)}20%,40%{transform:rotate(-12deg)}}
+.ring h2{font:400 29px/1.2 var(--serif);overflow-wrap:anywhere}.ring .acts{width:100%;margin-top:8px}
+.ev b svg{display:inline;width:15px;height:15px;margin-left:6px;vertical-align:-2px;color:var(--soft)}
+.grp{font-size:15px;font-weight:600;color:var(--soft);margin-bottom:2px}
+.conn{width:calc(100% + 20px);margin:0 -10px;padding:10px;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;border-radius:12px;overflow-wrap:anywhere}
+.conn:active{background:var(--field)}.conn i{width:12px;height:12px;border-radius:50%;background:var(--c)}.conn b{font-weight:600}.conn svg{color:var(--soft);width:18px;height:18px}
 .code{font:400 clamp(32px,10vw,42px)/1 var(--serif);font-variant-numeric:lining-nums;letter-spacing:.05em;text-align:center;padding:26px 8px;background:var(--tint);border-radius:16px;user-select:all;-webkit-user-select:all}
 .acts{display:flex;flex-wrap:wrap;gap:10px}.acts>*{flex:1 1 150px}
 .det{display:grid;gap:12px;border-left:3px solid var(--c);padding-left:16px}

@@ -1,9 +1,9 @@
 name: Compilar app
 on:
-  push: { branches: [main] }
+  push: { branches: [main, teste] }
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: compilar, cancel-in-progress: true }
+concurrency: { group: "compilar-${{ github.ref_name }}", cancel-in-progress: true }
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -22,7 +22,7 @@ jobs:
           sed -i -E "s/(src|href)=\"([a-z]+\.(js|css))\"/\1=\"\2?v=$V\"/g" web/index.html
           sed -i -E "s/folhinha-[0-9]+/folhinha-$V/; s/\"([a-z]+\.(js|css))\"/\"\1?v=$V\"/g" web/sw.js
       - name: Compilar APK
-        env: { CHAVE_APK: "${{ secrets.CHAVE_APK }}" }
+        env: { CHAVE_APK: "${{ secrets.CHAVE_APK }}", VERSAO_TESTE: "${{ github.ref_name != 'main' }}" }
         run: |
           if [ -n "$CHAVE_APK" ]; then
             echo "$CHAVE_APK" | base64 -d > "$RUNNER_TEMP/chave.p12"; export CHAVE_ARQUIVO="$RUNNER_TEMP/chave.p12"
@@ -34,8 +34,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: folhinha-apk, path: web/folhinha.apk }
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with: { path: web }
+  # Fora do ramo main nada vai para o site: só sai um APK de teste, com outro nome.
+  teste:
+    if: github.ref == 'refs/heads/teste'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: folhinha-apk }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mv folhinha.apk folhinha-teste.apk
+          gh release view teste >/dev/null 2>&1 || gh release create teste --prerelease --target "$GITHUB_SHA" --title "Versão de teste" --notes "APK de teste. Não é a versão usada pelas pessoas."
+          gh release upload teste folhinha-teste.apk --clobber
   site:
+    if: github.ref == 'refs/heads/main'
     needs: apk
     runs-on: ubuntu-latest
     environment: { name: github-pages }

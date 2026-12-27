@@ -8,7 +8,11 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)
-        versionName "1.0"
+        versionName "1.1"
+        // O app de teste tem outro nome e convive com o oficial no mesmo celular.
+        def teste = System.getenv("VERSAO_TESTE") == "true"
+        if (teste) applicationIdSuffix ".teste"
+        manifestPlaceholders = [nome: teste ? "Folhinha Teste" : "Folhinha"]
     }
     signingConfigs {
         if (chave) fixa { storeFile file(chave); storePassword "folhinha"; keyAlias "folhinha"; keyPassword "folhinha" }

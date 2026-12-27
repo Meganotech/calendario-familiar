@@ -6,6 +6,11 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.Manifest;
+import android.app.NotificationManager;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -73,6 +78,36 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** Recebe os próximos toques, já calculados pelo app, e agenda no Android. */
+        @JavascriptInterface
+        public void alarmes(String json) {
+            Despertador.guardar(MainActivity.this, json);
+            if (json.length() > 2) pedirPermissao();
+        }
+
+        @JavascriptInterface
+        public void testar() {
+            pedirPermissao();
+            Despertador.marcar(MainActivity.this, 9999, System.currentTimeMillis() + 10000,
+                    "Teste do despertador", "É assim que um evento vai avisar você.");
+        }
+
+        @JavascriptInterface
+        public boolean podeAvisar() {
+            return getSystemService(NotificationManager.class).areNotificationsEnabled();
+        }
+
+        @JavascriptInterface
+        public void abrirAjustes() {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            runOnUiThread(() -> startActivity(i));
+        }
+
+        private void pedirPermissao() {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1));
+        }
+
         /** Deixa a barra de status da cor da paleta escolhida. */
         @JavascriptInterface
         public void barra(String cor, boolean escuro) {
