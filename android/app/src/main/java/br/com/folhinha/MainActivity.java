@@ -3,8 +3,10 @@ package br.com.folhinha;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -71,6 +73,17 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** Deixa a barra de status da cor da paleta escolhida. */
+        @JavascriptInterface
+        public void barra(String cor, boolean escuro) {
+            final int c;
+            try { c = Color.parseColor(cor); } catch (IllegalArgumentException e) { return; }
+            runOnUiThread(() -> {
+                getWindow().setStatusBarColor(c);
+                getWindow().getDecorView().setSystemUiVisibility(escuro ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            });
+        }
+
         @JavascriptInterface
         public void share(String text) {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
