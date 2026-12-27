@@ -10,7 +10,7 @@ let offline = false, invite = cleanCode(new URLSearchParams(location.search).get
 const mine = c => c.owner === store.me.uid, canEdit = c => mine(c) || c.edit === true;
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const initial = n => esc([...String(n || "?").trim()][0]?.toUpperCase());
-let slide = "";
+let slide = "", panel = "", drag = null; // panel: "" fechado, "new" abrindo, "on" aberto
 let tt; const toast = m => { const t = $("#toast"); t.textContent = m; try { t.hidePopover(); t.showPopover(); } catch {} t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 3200); };
 
 function eventsOn(day) {
@@ -32,45 +32,54 @@ function installNote() {
 const alarmPick = v => Alarm.options.map(([k, n]) => `<option value="${k}"${k === String(v) ? " selected" : ""}>${n}</option>`).join("");
 function render() {
   Alarm.sync(cals, !!store.me);
+  if (drag) return; // não redesenha no meio do arrasto
   if (!store.me) return login();
   const [y, m] = month.split("-").map(Number), first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), today = D.today();
   const weeks = Math.ceil((D.dow(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => {
     const s = D.add(from, i), evs = eventsOn(s), hol = D.holiday(s);
-    const cls = ["day", (i % 7 === 0 || hol) && "red", s.slice(0, 7) !== month && "out", s === today && "today", s === sel && "sel"].filter(Boolean).join(" ");
+    const cls = ["day", (i % 7 === 0 || hol) && "red", s.slice(0, 7) !== month && "out", s === today && "today", panel && s === sel && "sel"].filter(Boolean).join(" ");
     // No celular cada evento vira um ponto; em tela larga, uma etiqueta com o título.
     const marks = evs.slice(0, 3).map(e => `<i style="--c:${col(e.c.color)}"><em>${esc(e.ev.t)}</em></i>`).join("") + (evs.length > 2 ? `<u>mais ${evs.length - 2}</u>` : "");
-    return `<button class="${cls}" data-a="day" data-v="${s}" aria-label="${+s.slice(8)} de ${D.months[+s.slice(5, 7) - 1]}${hol ? ", " + hol : ""}, ${evs.length} evento(s)"${s === sel ? ' aria-current="date"' : ""}><span>${+s.slice(8)}</span><div class="marks">${marks}</div></button>`;
+    return `<button class="${cls}" data-a="day" data-v="${s}" aria-label="${+s.slice(8)} de ${D.months[+s.slice(5, 7) - 1]}${hol ? ", " + hol : ""}, ${evs.length} evento(s)"${s === today ? ' aria-current="date"' : ""}${panel && s === sel ? ' aria-expanded="true"' : ""}><span>${+s.slice(8)}</span><div class="marks">${marks}</div></button>`;
   }).join("");
+  const keep = panel === "on" ? $("#roll")?.scrollTop || 0 : 0;
   const total = cals.reduce((n, c) => n + unread(c.id), 0);
   const evs = eventsOn(sel), hol = D.holiday(sel), wd = D.days[D.dow(sel)], soon = [];
   for (let k = 1; k <= 30 && soon.length < 4; k++) { const d = D.add(sel, k); for (const e of eventsOn(d)) if (e.first && soon.length < 4) soon.push({ ...e, d }); }
   const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}${Alarm.get(e.c.id, e.eid) !== "" ? icon("M6 9.5a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500ZM10 19.500a2.200 2.200 0 0 0 4 0") : ""}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
-  $("#app").innerHTML = `<div class="sheet">
+  $("#app").innerHTML = `<div class="sheet${panel ? " open" : ""}">
   <header class="head"><h1>${D.months[m - 1]}<small>${y}</small></h1><button data-a="look" aria-label="Aparência">${icon("M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 1.900-.900 1.900-1.800 0-1.300-1-1.500-1-2.600 0-.900.700-1.600 1.700-1.600h2.200c2 0 3.700-1.600 3.700-3.900 0-4-3.800-7.100-8.500-7.100ZM7.500 12v.01M9.500 8v.01M14 7.500v.01M17 10.500v.01")}</button><button data-a="mon" data-v="-1" aria-label="Mês anterior">${icon("M14.5 5.5 8 12l6.5 6.5")}</button><button data-a="mon" data-v="1" aria-label="Próximo mês">${icon("M9.5 5.5 16 12l-6.5 6.5")}</button></header>
   ${installNote()}${offline ? `<p class="note">Sem conexão. Mostrando a última cópia salva neste aparelho.</p>` : ""}
-  <main class="main"><section class="grid ${slide}" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
-  <section class="side" aria-label="Eventos do dia"><h2>${sel === today ? "Hoje, " : wd[0].toUpperCase() + wd.slice(1) + ", "}${+sel.slice(8)} de ${D.months[+sel.slice(5, 7) - 1].toLowerCase()}</h2>${hol ? `<p class="hol">${hol}</p>` : ""}
+  <main class="main"><section class="grid ${slide}" style="--w:${weeks}" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
+  ${panel ? `<section class="side${panel === "new" ? " enter" : ""}" id="side" aria-label="Eventos do dia"><header class="grab" id="grab"><button class="pull" data-a="hide" aria-label="Ocultar eventos"></button><div><h2>${sel === today ? "Hoje, " : wd[0].toUpperCase() + wd.slice(1) + ", "}${+sel.slice(8)} de ${D.months[+sel.slice(5, 7) - 1].toLowerCase()}</h2>${hol ? `<p class="hol">${hol}</p>` : ""}</div></header><div class="roll" id="roll">
   ${evs.map(e => line(e, e.ev.h && e.first ? esc(e.ev.h) + (e.ev.hf ? `<small>${esc(e.ev.hf)}</small>` : "") : e.ev.h ? "segue" : "Dia todo")).join("")
-    || `<p class="empty">${cals.length ? "Nada marcado neste dia." : "Crie sua primeira agenda ou entre em uma com o código que você recebeu. Os dois ficam em Agendas."}</p>`}
-  ${soon.length ? `<h3>A seguir</h3>${soon.map(e => line(e, `${+e.d.slice(8)} ${D.months[+e.d.slice(5, 7) - 1].slice(0, 3).toLowerCase()}<small>${esc(e.ev.h || D.days[D.dow(e.d)].slice(0, 3))}</small>`)).join("")}` : ""}</section></main></div>
+    || `<p class="empty">Nada marcado neste dia.</p>`}
+  ${soon.length ? `<h3>A seguir</h3>${soon.map(e => line(e, `${+e.d.slice(8)} ${D.months[+e.d.slice(5, 7) - 1].slice(0, 3).toLowerCase()}<small>${esc(e.ev.h || D.days[D.dow(e.d)].slice(0, 3))}</small>`)).join("")}` : ""}</div></section>` : ""}</main>${cals.length ? "" : `<div class="first"><p>Crie sua primeira agenda ou entre em uma com o código que você recebeu.</p><div class="acts"><button class="pri" data-a="newcal">Criar agenda</button><button class="sec" data-a="join">Entrar com código</button></div></div>`}</div>
   <nav class="bar"><div><button data-a="today">${icon("M4 9.5h16M8 3.5v3M16 3.5v3M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z")}Hoje</button><button data-a="chats">${icon("M4.500 5h15A1.500 1.500 0 0 1 21 6.500v9a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V17h-2A1.500 1.500 0 0 1 3 15.500v-9A1.500 1.500 0 0 1 4.500 5Z")}Conversas${total ? `<em class="bdg">${total > 20 ? "20+" : total}</em>` : ""}</button><button class="pri" data-a="new" aria-label="Novo evento">${icon("M12 5v14M5 12h14")}<span>Novo evento</span></button><button data-a="cals">${icon("M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 19.5c0-3.3 2.9-5.5 6.5-5.5s6.5 2.200 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.100.700 3.500 2.500 3.500 5")}Agendas</button><button data-a="me">${icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20c.600-3.600 3.700-5.500 7.500-5.500s6.900 1.900 7.500 5.500")}Perfil</button></div></nav>`;
-  slide = "";
+  slide = ""; if (panel) { panel = "on"; $("#roll").scrollTop = keep; }
 }
 // Por enquanto o login com Google existe só no app Android; no site ele ainda precisa ser liberado.
 const googleOk = () => store.demo || (cfg.googleClientId && typeof window.AndroidApp?.google === "function");
 let googleWait = null;
 window.googleToken = (t, err) => { const w = googleWait; googleWait = null; if (w) t ? w[0](t) : w[1](Error(err || "Login cancelado.")); };
-function login(up = !!invite) {
-  $("#app").innerHTML = `<div class="login"><header><h1>Calendário Familiar</h1><p>Sua agenda, compartilhada por código.</p></header>${installNote()}
-  <form class="in" data-f="${up ? "up" : "in"}">${invite ? `<p>Você recebeu um convite. ${up ? "Crie sua conta" : "Entre"} para ver a agenda ${esc(showCode(invite))}.</p>` : ""}
-  ${googleOk() ? `<button type="button" class="sec" data-a="google">Continuar com Google</button><p class="or">ou use seu e-mail</p>` : ""}
-  ${up ? `<label>Seu nome<input name="name" id="f-name" required maxlength="40" autocomplete="name"></label>` : ""}
-  <label>E-mail<input name="email" id="f-email" type="email" required autocomplete="email"></label>
-  <label>Senha<input name="pass" type="password" required minlength="6" autocomplete="${up ? "new-password" : "current-password"}"></label>
-  <p class="err" role="alert"></p><button class="pri">${up ? "Criar conta" : "Entrar"}</button>
-  <button type="button" class="lnk" data-a="${up ? "tologin" : "toup"}">${up ? "Já tenho conta" : "Criar uma conta"}</button>
-  ${up ? "" : `<button type="button" class="lnk" data-a="reset">Esqueci a senha</button>`}</form></div>`;
+const SCENE = `<svg class="hills" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path class="h1" d="M0 122C70 60 150 80 214 104S340 124 400 70V300H0Z"/><path class="h2" d="M0 186C80 132 170 152 236 170S350 186 400 150V300H0Z"/></svg>
+  <div class="art" aria-hidden="true"><svg viewBox="84 62 232 208"><defs><linearGradient id="roof" x2="0" y2="1"><stop stop-color="#ffd257"/><stop offset="1" stop-color="#ffa62b"/></linearGradient></defs><g class="home"><path d="M118 152H282V244Q282 264 262 264H138Q118 264 118 244Z" fill="#fffdfb"/><path d="M118 172H282V179H118Z" fill="#33051f" opacity=".12"/><path d="M200 78 304 162H96Z" fill="url(#roof)" stroke="url(#roof)" stroke-width="18" stroke-linejoin="round"/><path d="M200 148C176 132 186 115 200 126C214 115 224 132 200 148Z" fill="#fff"/><rect x="152" y="146" width="15" height="34" rx="7.500" fill="#7a1244"/><rect x="233" y="146" width="15" height="34" rx="7.500" fill="#7a1244"/>
+  <g class="dots"><circle cx="153" cy="201" r="13.500" fill="#ff7a59"/><circle cx="200" cy="201" r="13.500" fill="#2f8fe6"/><circle cx="247" cy="201" r="13.500" fill="#ffb52e"/><circle cx="153" cy="239" r="13.500" fill="#23a878"/><path d="M200 255C171 236 182 217 200 231C218 217 229 236 200 255Z" fill="#e0325f"/><circle cx="247" cy="239" r="13.500" fill="#8a5be0"/></g></g></svg><span class="tag t1"><i style="--c:#ff7a59"></i>Almoço, 12h30</span><span class="tag t2"><i style="--c:#23a878"></i>Futebol, quinta</span><span class="tag t3"><i style="--c:#8a5be0"></i>Aniversário da vó</span></div>`;
+// Tela de entrada: primeiro as opções; o formulário só aparece para quem usa e-mail.
+function login(view = "start") {
+  const up = view === "up", g = googleOk();
+  const note = invite ? `<p class="note">Você recebeu um convite para a agenda ${esc(showCode(invite))}. Entre ou crie sua conta para participar.</p>` : "";
+  const start = `<div class="in">${note}${g ? `<button class="pri" data-a="google">Continuar com Google</button><button class="sec" data-a="tologin">Entrar com e-mail</button>` : `<button class="pri" data-a="tologin">Entrar</button><button class="sec" data-a="toup">Criar conta</button>`}
+    <p class="err" role="alert"></p>${g ? `<p class="new">Primeira vez aqui? <button class="lnk" data-a="toup">Criar conta com e-mail</button></p>` : ""}</div>`;
+  const form = `<form class="in" data-f="${up ? "up" : "in"}"><div class="top"><h2>${up ? "Criar conta" : "Entrar"}</h2><button type="button" class="x" data-a="tostart" aria-label="Voltar">${icon("M6 6l12 12M18 6 6 18")}</button></div>
+    ${up ? `<label>Seu nome<input name="name" id="f-name" required maxlength="40" autocomplete="name"></label>` : ""}
+    <label>E-mail<input name="email" id="f-email" type="email" required autocomplete="email"></label>
+    <label>Senha<input name="pass" type="password" required minlength="6" autocomplete="${up ? "new-password" : "current-password"}"></label>
+    <p class="err" role="alert"></p><button class="pri">${up ? "Criar conta" : "Entrar"}</button>
+    <div class="alt">${up ? `<button type="button" class="lnk" data-a="tologin">Já tenho conta</button>` : `<button type="button" class="lnk" data-a="reset">Esqueci a senha</button><button type="button" class="lnk" data-a="toup">Criar conta</button>`}</div></form>`;
+  const first = !$(".login");
+  $("#app").innerHTML = `<div class="login ${view === "start" ? "" : "small"}${first ? " first-in" : ""}"><header>${SCENE}<div class="hello"><h1>Calendário Familiar</h1><p>A agenda de todo mundo em um só lugar.</p></div></header><div class="card">${installNote()}${view === "start" ? start : form}</div></div>`;
 }
 const open = (title, body, form) => {
   const tag = form ? `form data-f="${form}"` : "div";
@@ -203,9 +212,13 @@ async function sync() {
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast("Copiado."); } catch { toast("Não deu para copiar. Segure o dedo no código para selecionar."); } }
 const find = id => cals.find(c => c.id === id);
 const act = {
-  day: v => { sel = v; month = v.slice(0, 7); render(); },
-  mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; render(); },
-  today: () => act.day(D.today()), new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, chats: chatsDlg, chat: chatDlg,
+  day: v => { // tocar de novo no mesmo dia oculta os eventos
+    if (panel && v === sel) return act.hide();
+    panel = panel ? "on" : "new"; if (v !== sel && $("#roll")) $("#roll").scrollTop = 0; sel = v; month = v.slice(0, 7); render(); $("#side").scrollIntoView({ block: "end" });
+  },
+  hide: () => { const p = $("#side"); if (!p) return; p.classList.remove("enter"); p.style.transition = "transform .2s ease-in, opacity .2s"; p.style.transform = "translateY(100%)"; p.style.opacity = 0; panel = ""; setTimeout(render, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200); },
+  mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; panel = ""; render(); },
+  today: () => { sel = D.today(); month = sel.slice(0, 7); render(); }, new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, chats: chatsDlg, chat: chatDlg,
   pick: (v, c, el) => { const b = el.nextElementSibling; b.hidden = !b.hidden; },
   delmsg: async v => { await store.delMsg(chatId, v); await pullChat(true); }, ring: () => { Alarm.test(); if (Alarm.native) toast("Vai tocar em 10 segundos. Bloqueie a tela para ver como aparece."); }, perm: () => window.AndroidApp.abrirAjustes(), cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
@@ -227,10 +240,11 @@ const act = {
     if (!store.demo) await store.signInGoogle(await new Promise((ok, no) => { googleWait = [ok, no]; window.AndroidApp.google(cfg.googleClientId); }));
     await enter();
   },
-  entry: () => { dlg.close(); login(false); }, toup: () => login(true), tologin: () => login(false),
+  entry: () => { dlg.close(); login(); }, tostart: () => login(), toup: () => login("up"), tologin: () => login("in"),
   reset: async () => { const e = $("#f-email"); if (!e.reportValidity()) return; await store.reset(e.value.trim()); toast("Se houver conta com este e-mail, o link para criar outra senha chega em instantes."); }
 };
 document.addEventListener("click", async e => {
+  if (e.target.closest(".pull") && e.detail) return; // com dedo ou mouse, quem fecha é o gesto
   const el = e.target.closest("[data-a]"); if (!el) { if (e.target === dlg) dlg.close(); return; }
   if (el.dataset.sure && !el.dataset.armed) { // excluir e afins pedem um segundo toque
     const old = el.textContent; el.dataset.armed = 1; el.textContent = el.dataset.sure;
@@ -261,7 +275,7 @@ const send = {
     await store.saveEvent(f.cal, eid, ev);
     if (f.eid && f.old !== f.cal) { await store.delEvent(f.old, eid); Alarm.set(f.old, eid, ""); }
     Alarm.set(f.cal, eid, f.al);
-    sel = f.d; month = sel.slice(0, 7); await sync(); render(); dlg.close(); askNotify(); toast("Evento salvo.");
+    sel = f.d; month = sel.slice(0, 7); panel ||= "new"; await sync(); render(); dlg.close(); askNotify(); toast("Evento salvo.");
   }
 };
 // Mostra só os campos que fazem sentido no formulário de evento.
@@ -277,6 +291,32 @@ document.addEventListener("change", e => {
   $("#" + t).hidden = t === "times" ? e.target.checked : !e.target.value;
   if (t === "times" && !e.target.checked && !$("[name=h]").value) $("[name=h]").value = "09:00";
 });
+// Arrastar o painel para baixo oculta os eventos do dia.
+const pull = {
+  start(y) { const p = $("#side"); if (p) { drag = { y, t: Date.now(), d: 0 }; p.classList.remove("enter"); p.style.transition = "none"; } },
+  move(y) { drag.d = Math.max(0, y - drag.y); $("#side").style.transform = `translateY(${drag.d}px)`; },
+  end() {
+    const { d, t } = drag, p = $("#side"); drag = null;
+    if (d > 70 || (d > 24 && d / (Date.now() - t) > .5)) return act.hide();
+    p.style.transition = "transform .18s ease-out"; p.style.transform = ""; if (d > 6) p.dataset.moved = 1; setTimeout(() => delete p.dataset.moved, 50);
+  }
+};
+document.addEventListener("pointerdown", e => { const g = e.target.closest("#grab"); if (g && e.isPrimary && matchMedia("(max-width: 759px)").matches) { pull.start(e.clientY); try { g.setPointerCapture(e.pointerId); } catch {} } });
+document.addEventListener("pointermove", e => { if (drag && !drag.list) pull.move(e.clientY); });
+for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, () => {
+  if (!drag || drag.list) return;
+  if (drag.d < 6 && n === "pointerup") { drag = null; if (tapPull) act.hide(); else $("#side").style.transform = ""; } else pull.end();
+});
+let tapPull = false; document.addEventListener("pointerdown", e => { tapPull = !!e.target.closest(".pull"); }, true);
+// Na lista, o arrasto só vale quando ela já está no começo; senão o dedo rola os eventos.
+let roll0 = null;
+document.addEventListener("touchstart", e => { const r = e.target.closest("#roll"); roll0 = r && r.scrollTop <= 0 && e.touches.length === 1 && innerWidth < 760 ? e.touches[0].clientY : null; }, { passive: true });
+document.addEventListener("touchmove", e => {
+  if (roll0 == null) return; const y = e.touches[0].clientY;
+  if (!drag) { if (y - roll0 > 8) { pull.start(roll0); drag.list = true; } else { if (y < roll0) roll0 = null; return; } }
+  if (e.cancelable) e.preventDefault(); pull.move(y);
+}, { passive: false });
+for (const n of ["touchend", "touchcancel"]) document.addEventListener(n, () => { roll0 = null; if (drag?.list) pull.end(); });
 // Deslizar o dedo sobre o mês passa para o anterior ou o próximo.
 let sw = null;
 document.addEventListener("touchstart", e => { const t = e.touches[0]; sw = e.touches.length === 1 && e.target.closest(".grid") ? [t.clientX, t.clientY] : null; }, { passive: true });
@@ -290,7 +330,7 @@ document.addEventListener("submit", async e => {
 });
 async function enter() { render(); await sync(); if (invite) joinForm(); }
 // O botão Voltar do Android fecha a janela aberta antes de sair do app.
-window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(); return true; } if (dlg.open) { dlg.close(); return true; } return false; };
+window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(); return true; } if (!dlg.open && $(".login form")) { login(); return true; } if (!dlg.open && panel) { act.hide(); return true; } if (dlg.open) { dlg.close(); return true; } return false; };
 
 render(); if (store.me) enter();
 if (!store.demo) {

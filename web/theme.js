@@ -29,6 +29,8 @@ const Theme = {
     this.forced = mode !== "auto";
     const p = this.list.find(p => p.id === id), c = this.colors(p, dark);
     for (const k of ["paper", "wall", "field", "line", "tint", "soft", "pri", "lnk"]) p.k ? root.style.setProperty("--" + k, c[k]) : root.style.removeProperty("--" + k);
+    // céu e colinas da tela de entrada seguem a paleta
+    root.style.setProperty("--h1", p.k ? this.mix(p.k, "#ffffff", .8) : "#ff8a5c"); root.style.setProperty("--h2", p.k ? this.mix(p.k, p.pri, .45) : "#d8295f"); root.style.setProperty("--h3", this.mix(p.pri, "#1d0716", .62));
     document.querySelector("meta[name=theme-color]").content = c.paper;
     try { window.AndroidApp?.barra?.(c.paper, dark); } catch {}
     return dark;
