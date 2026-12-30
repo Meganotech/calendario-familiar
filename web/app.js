@@ -105,6 +105,7 @@ function meDlg() {
   open("Seu perfil", `<div class="who"><span class="av" aria-hidden="true">${initial(store.me.name)}</span><span><b>${esc(store.me.name)}</b><br><span class="sub">${esc(store.me.email)}</span></span></div>
   ${group("Suas agendas", cals.filter(mine))}${group("Agendas de outras pessoas", cals.filter(c => !mine(c)))}${cals.length ? "" : `<p class="sub">Você ainda não está em nenhuma agenda.</p>`}
   ${store.demo || Widget.native ? `<button class="sec" data-a="widgets">Widgets para a tela inicial</button>` : ""}
+  <button class="sec" data-a="guide">Como usar o app</button>
   <button class="sec" data-a="ring">Testar o despertador</button>${Alarm.native && !window.AndroidApp.podeAvisar() ? `<button class="lnk" data-a="perm">Liberar notificações no Android</button>` : ""}
   ${store.demo ? `<div class="acts"><button class="sec" data-a="entry">Ver a tela de entrada</button><button class="sec" data-a="out">Recomeçar</button></div>` : `<p class="sub">Suas agendas ficam guardadas na conta e voltam quando você entrar de novo.</p><button class="sec" data-a="out" data-sure="Toque de novo para sair">Sair da conta</button>`}`);
 }
@@ -162,6 +163,34 @@ function widgetsDlg() {
   open("Widgets", `<p class="sub">Veja a agenda na tela inicial do celular, sem abrir o app. Quem olhar a tela do seu celular também vê os eventos.</p>
   ${mes}<button class="pri" data-a="pin" data-v="mes">Adicionar o mês</button>${lista}<button class="pri" data-a="pin" data-v="lista">Adicionar os próximos eventos</button>`);
 }
+// ---------- Instruções ----------
+// Abrem sozinhas na primeira vez neste aparelho e, depois, pelo Perfil.
+const fig = s => `<svg class="fig" viewBox="0 0 260 130" aria-hidden="true">${s}</svg>`;
+const GUIDE = [
+  ["Veja o seu dia", "Toque em um dia para ver os feriados e os eventos dele.", "Para fechar, arraste a janelinha para baixo.",
+    fig(`<rect class="p" x="50" y="8" width="160" height="114" rx="16"/><g class="s"><circle cx="78" cy="30" r="5"/><circle cx="104" cy="30" r="5"/><circle cx="130" cy="30" r="5"/><circle cx="182" cy="30" r="5"/></g><circle class="k" cx="156" cy="30" r="11"/><path class="f" d="M50 58H210V106a16 16 0 0 1-16 16H66a16 16 0 0 1-16-16Z"/><path class="ls" d="M118 66H142"/><path class="lr" d="M66 82H132"/><path class="lk" d="M66 98V110"/><path class="li" d="M78 100H168"/><path class="ls" d="M78 109H130"/>`)],
+  ["Mude o mês e o tamanho", "Deslize um dedo para o lado para trocar de mês.", "Abra ou feche dois dedos sobre os dias para aumentar ou diminuir os números.",
+    fig(`<rect class="p" x="14" y="18" width="106" height="94" rx="16"/><circle class="k" cx="67" cy="65" r="11"/><path class="lk" d="M48 65H28M35 58l-7 7 7 7M86 65H106M99 58l7 7-7 7"/><rect class="p" x="140" y="18" width="106" height="94" rx="16"/><circle class="k" cx="179" cy="79" r="10"/><circle class="k" cx="207" cy="51" r="10"/><path class="lk" d="M167 91l-10 10M157 92v9h9M219 39l10-10M220 29h9v9"/>`)],
+  ["Marque seus eventos", "Em Agendas, crie a sua primeira agenda, como Família ou Trabalho.", "Depois toque no botão + para marcar um evento. Ele pode se repetir e ter despertador.",
+    fig(`<rect class="p" x="34" y="14" width="192" height="42" rx="12"/><path class="l1" d="M50 26V44"/><path class="li" d="M62 30H142"/><path class="ls" d="M62 41H112"/><rect class="p" x="34" y="64" width="192" height="42" rx="12"/><path class="l2" d="M50 76V94"/><path class="li" d="M62 80H126"/><path class="ls" d="M62 91H104"/><circle class="k" cx="204" cy="98" r="23"/><path class="lo" d="M204 88V108M194 98H214"/>`)],
+  ["Compartilhe com um código", "Em Agendas, abra a sua agenda e toque em Enviar convite. Quem usar o código passa a acompanhar os eventos.", "Recebeu um código? Toque em Agendas e em Entrar com código.",
+    fig(`<path class="ls" d="M74 65H98M162 65H186"/><circle class="k" cx="48" cy="52" r="13"/><path class="k" d="M24 96a24 24 0 0 1 48 0Z"/><circle class="k" cx="212" cy="52" r="13"/><path class="k" d="M188 96a24 24 0 0 1 48 0Z"/><rect class="p" x="92" y="42" width="76" height="46" rx="12"/><text x="130" y="71" text-anchor="middle">ABCD</text>`)],
+  ["Deixe do seu jeito", "Em Conversas, fale com quem está na mesma agenda.", "Na paleta, no alto da tela, escolha as cores e o modo claro ou escuro.",
+    fig(`<path class="p" d="M36 22H124a12 12 0 0 1 12 12V62a12 12 0 0 1-12 12H62L46 88V74H36A12 12 0 0 1 24 62V34A12 12 0 0 1 36 22Z"/><path class="li" d="M42 41H112"/><path class="ls" d="M42 55H90"/><circle cx="176" cy="46" r="17" fill="#ee6f9d"/><circle cx="216" cy="46" r="17" fill="#f2c230"/><circle cx="176" cy="86" r="17" fill="#5fb37c"/><circle cx="216" cy="86" r="17" fill="#5a9fe0"/>`)]
+];
+let guide = null; // { n: passo, first: abriu sozinha }
+function guideDlg(n = 0, first = false) {
+  const [title, a, b, art] = GUIDE[n], last = n === GUIDE.length - 1;
+  open(title, `<div class="how">${art}<p>${a}</p><p>${b}</p>${last ? `<p class="sub">Para rever estas instruções, toque em Perfil e em Como usar o app.</p>` : ""}</div>
+  <div class="steps" role="img" aria-label="Passo ${n + 1} de ${GUIDE.length}">${GUIDE.map((_, i) => `<i${i === n ? ' class="on"' : ""}></i>`).join("")}</div>
+  <div class="acts">${n ? `<button class="sec" data-a="guide" data-v="${n - 1}">Voltar</button>` : `<button class="sec" data-a="close">Pular</button>`}<button class="pri" data-a="${last ? "close" : "guide"}" data-v="${n + 1}">${last ? "Começar" : "Próximo"}</button></div>`);
+  if (last) LS.set("instrucoes", 1);
+  guide = { n, first }; $(".pri", dlg).focus({ preventScroll: true });
+}
+dlg.addEventListener("close", () => { // pular, concluir ou voltar: já conta como vista
+  if (!guide) return; const { first } = guide; guide = null; LS.set("instrucoes", 1);
+  if (first && invite && store.me) joinForm();
+});
 function lookDlg() {
   const { id, mode } = Theme.saved, dark = Theme.apply();
   open("Aparência", `<fieldset class="pals" aria-label="Cor do fundo">${Theme.list.map(p => { const c = Theme.colors(p, dark); return `<label><input type="radio" name="pal" value="${p.id}" data-look="id"${p.id === id ? " checked" : ""}><i style="--p:${c.paper};--d:${c.pri}"></i>${p.name}</label>`; }).join("")}</fieldset>
@@ -233,7 +262,7 @@ const act = {
   },
   hide: () => { const p = $("#side"); if (!p) return; p.classList.remove("enter"); p.style.transition = "transform .2s ease-in, opacity .2s"; p.style.transform = "translateY(100%)"; p.style.opacity = 0; panel = ""; setTimeout(render, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200); },
   mon: v => { const [y, m] = month.split("-").map(Number); month = D.ymd(y, m - 1 + +v, 1).slice(0, 7); slide = +v > 0 ? "next" : "prev"; const t = D.today(); sel = t.startsWith(month) ? t : month + "-01"; panel = ""; render(); },
-  today: () => { sel = D.today(); month = sel.slice(0, 7); render(); }, new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, widgets: widgetsDlg,
+  today: () => { sel = D.today(); month = sel.slice(0, 7); render(); }, new: () => eventForm(), cals: calsDlg, look: lookDlg, me: meDlg, guide: v => guideDlg(+v || 0, !!guide?.first), widgets: widgetsDlg,
   pin: v => {
     if (store.demo) return toast("No app Android, este botão coloca o widget na tela inicial.");
     if (!window.AndroidApp.fixar(v)) toast("Segure o dedo na tela inicial do celular, toque em Widgets e procure Calendário Familiar.");
@@ -360,7 +389,7 @@ document.addEventListener("submit", async e => {
   e.preventDefault(); const b = $("button.pri", e.target), er = $(".err", e.target); b.disabled = true; er.textContent = "";
   try { await send[e.target.dataset.f](Object.fromEntries(new FormData(e.target))); } catch (x) { er.textContent = x.message; } finally { b.disabled = false; }
 });
-async function enter() { render(); await sync(); if (invite) joinForm(); }
+async function enter() { render(); await sync(); if (!LS.get("instrucoes") && !dlg.open) guideDlg(0, true); else if (invite) joinForm(); }
 // O botão Voltar do Android fecha a janela aberta antes de sair do app.
 window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(); return true; } if (!dlg.open && $(".login form")) { login(); return true; } if (!dlg.open && panel) { act.hide(); return true; } if (dlg.open) { dlg.close(); return true; } return false; };
 
