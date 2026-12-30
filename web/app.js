@@ -33,6 +33,7 @@ const alarmPick = v => Alarm.options.map(([k, n]) => `<option value="${k}"${k ==
 const syncWidget = () => Widget.sync(cals.filter(c => !hidden.has(c.id)), !!store.me);
 function render() {
   Alarm.sync(cals, !!store.me); syncWidget();
+  if (pinch) { pinch.late = true; return; }
   if (drag) return; // não redesenha no meio do arrasto
   if (!store.me) return login();
   const [y, m] = month.split("-").map(Number), first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), today = D.today();
@@ -336,6 +337,18 @@ document.addEventListener("touchmove", e => {
   if (e.cancelable) e.preventDefault(); pull.move(y);
 }, { passive: false });
 for (const n of ["touchend", "touchcancel"]) document.addEventListener(n, () => { roll0 = null; if (drag?.list) pull.end(); });
+// Pinça sobre o mês aumenta ou diminui os números; o tamanho fica salvo neste aparelho.
+let pinch = null, zoom = 1;
+const setZoom = z => { zoom = Math.min(1.6, Math.max(.8, +z || 1)); if (Math.abs(zoom - 1) < .04) zoom = 1; document.documentElement.style.setProperty("--z", zoom.toFixed(3)); };
+const gap = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+setZoom(LS.get("zoom"));
+document.addEventListener("touchstart", e => { const t = e.touches; if (!pinch && t.length === 2 && [...t].every(x => x.target.closest?.(".grid"))) pinch = { d: Math.max(30, gap(t)), z: zoom }; }, { passive: true });
+document.addEventListener("touchmove", e => { if (!pinch) return; if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) setZoom(pinch.z * gap(e.touches) / pinch.d); }, { passive: false });
+for (const n of ["touchend", "touchcancel"]) document.addEventListener(n, e => {
+  if (!pinch || e.touches.length > 1) return; const { z, late } = pinch; pinch = null;
+  if (z !== zoom) { LS.set("zoom", zoom); toast(`Números em ${Math.round(zoom * 100)}%`); }
+  if (late) render();
+});
 // Deslizar o dedo sobre o mês passa para o anterior ou o próximo.
 let sw = null;
 document.addEventListener("touchstart", e => { const t = e.touches[0]; sw = e.touches.length === 1 && e.target.closest(".grid") ? [t.clientX, t.clientY] : null; }, { passive: true });

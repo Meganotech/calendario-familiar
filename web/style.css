@@ -1,5 +1,5 @@
 /* Papelaria fina: papel branco, vinho e números em serifa. */
-:root{color-scheme:light;--paper:#fff;--wall:#efedf0;--ink:#231a20;--soft:#6d6169;--line:#e7e2e6;--field:#f6f3f5;--pri:#8a1538;--onpri:#fff;--tint:#f8e9ee;--red:#b3132f;--lnk:#8a1538;--serif:Literata,Georgia,"Noto Serif",serif}
+:root{--z:1;color-scheme:light;--paper:#fff;--wall:#efedf0;--ink:#231a20;--soft:#6d6169;--line:#e7e2e6;--field:#f6f3f5;--pri:#8a1538;--onpri:#fff;--tint:#f8e9ee;--red:#b3132f;--lnk:#8a1538;--serif:Literata,Georgia,"Noto Serif",serif}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#1c171b;--wall:#120e11;--ink:#f4eef1;--soft:#b3a6ad;--line:#362d33;--field:#292227;--pri:#b5375f;--tint:#3a1f2a;--red:#ff8da0;--lnk:#ff8da0}}
 :root[data-theme=dark]{color-scheme:dark;--paper:#1c171b;--wall:#120e11;--ink:#f4eef1;--soft:#b3a6ad;--line:#362d33;--field:#292227;--pri:#b5375f;--tint:#3a1f2a;--red:#ff8da0;--lnk:#ff8da0}
 *{box-sizing:border-box;min-width:0}
@@ -21,16 +21,17 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .note{margin:4px 16px 8px;padding:10px 14px;background:var(--tint);border-radius:10px;font-size:14px}
 .note a{color:inherit;font-weight:600}
 .main{overflow-x:clip;display:flex;flex-direction:column;flex:1}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(var(--w),minmax(58px,1fr));flex:1;max-height:660px;padding:0 10px 12px;touch-action:pan-y}
-.open .grid{grid-template-rows:auto repeat(var(--w),50px);flex:none}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto repeat(var(--w),minmax(calc(26px + 32px*var(--z)),1fr));flex:1;max-height:660px;padding:0 10px 12px;touch-action:pan-y}
+/* --z vem da pinça. Com o painel aberto o círculo cresce menos, para sobrar espaço para os eventos. */
+.open .grid{--o:min(36px*var(--z),45px);grid-template-rows:auto repeat(var(--w),calc(14px + var(--o)));flex:none}
 .grid.next{animation:next .22s ease-out}.grid.prev{animation:prev .22s ease-out}
 @keyframes next{from{transform:translateX(28px);opacity:0}}
 @keyframes prev{from{transform:translateX(-28px);opacity:0}}
 .wd{text-align:center;font-size:13px;color:var(--soft);padding:8px 0 6px}
 .day{min-height:0;padding:3px 0;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:14px}
-.sheet:not(.open) .day{border-top:1px solid var(--line);border-radius:0;padding-top:8px;gap:7px}.sheet:not(.open) .day span{font-size:21px}.sheet:not(.open) .marks i{width:7px;height:7px}.sheet:not(.open) .marks{height:7px;gap:4px}
-.open .day{min-height:0}.open .day span{height:36px;width:36px}
-.day span{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;font:400 19px/1 var(--serif);font-variant-numeric:lining-nums}
+.sheet:not(.open) .day{border-top:1px solid var(--line);border-radius:0;padding-top:8px;gap:7px}.sheet:not(.open) .day span{font-size:calc(21px*var(--z))}.sheet:not(.open) .marks i{width:7px;height:7px}.sheet:not(.open) .marks{height:7px;gap:4px}
+.open .day{min-height:0}.open .day span{width:min(var(--o),100%)}
+.day span{width:min(38px*var(--z),100%);aspect-ratio:1;flex:none;display:grid;place-items:center;border-radius:50%;font:400 calc(19px*var(--z))/1 var(--serif);font-variant-numeric:lining-nums}
 .red{color:var(--red)}
 .day.out{opacity:.35}
 .day.today span{box-shadow:inset 0 0 0 1.5px var(--pri);font-weight:600}
@@ -171,13 +172,13 @@ dialog.full{height:92dvh}.full .in{height:100%;grid-template-rows:auto auto minm
 .dots>:nth-child(1){animation-delay:.35s}.dots>:nth-child(2){animation-delay:.42s}.dots>:nth-child(3){animation-delay:.49s}.dots>:nth-child(4){animation-delay:.56s}.dots>:nth-child(5){animation-delay:.72s}.dots>:nth-child(6){animation-delay:.63s}@keyframes pop{from{transform:scale(0)}}
 #toast{position:fixed;inset:auto auto 96px 50%;margin:0;border:0;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:12px 20px;border-radius:24px;max-width:90vw;width:max-content;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.on{opacity:1}
-@media(max-height:720px) and (max-width:759px){.open .grid{grid-template-rows:auto repeat(var(--w),43px)}.open .day{gap:1px;padding:1px 0}.open .day span{width:33px;height:33px;font-size:17px}.open .head{padding-top:12px;padding-bottom:4px}.open .wd{padding:4px 0}}
+@media(max-height:720px) and (max-width:759px){.open .grid{--o:min(33px*var(--z),38px);grid-template-rows:auto repeat(var(--w),calc(10px + var(--o)))}.open .day{gap:1px;padding:1px 0}.open .day span{font-size:calc(17px*var(--z))}.open .head{padding-top:12px;padding-bottom:4px}.open .wd{padding:4px 0}}
 @media(min-width:760px){
  .head{padding:26px 22px 14px 34px}.head h1{font-size:42px}
  .main{display:grid;grid-template-columns:minmax(0,1fr)}.open .main{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)}
- .grid,.open .grid{padding:0 22px 20px;grid-template-rows:auto repeat(var(--w),minmax(96px,1fr));max-height:none}
+ .grid,.open .grid{padding:0 22px 20px;grid-template-rows:auto repeat(var(--w),minmax(calc(64px + 32px*var(--z)),1fr));max-height:none}
  .day,.sheet:not(.open) .day{gap:4px;border-radius:0;border-top:1px solid var(--line);align-items:stretch;padding:5px 3px;overflow:hidden}
- .day span{align-self:center;width:32px;height:32px;font-size:17px}
+ .day span,.open .day span,.sheet:not(.open) .day span{align-self:center;width:min(32px*var(--z),100%);font-size:calc(17px*var(--z))}
  .marks,.sheet:not(.open) .marks{height:auto;flex-direction:column;gap:2px}
  .marks i,.sheet:not(.open) .marks i{width:100%;height:auto;border-radius:4px;color:#fff;font-size:13px;line-height:19px;padding:0 5px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  .marks em{display:inline;font-style:normal}
