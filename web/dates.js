@@ -30,14 +30,14 @@ const D = {
     for (let k = 0; k <= len; k++) { const a = D.add(s, -k); if (a < ev.d) break; if (D.starts(ev, a)) return a; }
     return null;
   },
-  // Feriados nacionais
-  holiday(s) {
+  // Feriados nacionais do dia, em lista: Tiradentes e Sexta-feira Santa podem cair juntos.
+  holidays(s) {
     const f = { "01-01":"Confraternização Universal","04-21":"Tiradentes","05-01":"Dia do Trabalho","09-07":"Independência do Brasil","10-12":"Nossa Senhora Aparecida","11-02":"Finados","11-15":"Proclamação da República","11-20":"Consciência Negra","12-25":"Natal" };
-    if (f[s.slice(5)]) return f[s.slice(5)];
     const y = +s.slice(0, 4), a = y % 19, b = Math.floor(y / 100), c = y % 100;
     const h = (19*a + b - (b>>2) - Math.floor((b - Math.floor((b+8)/25) + 1)/3) + 15) % 30;
     const l = (32 + 2*(b%4) + 2*(c>>2) - h - c%4) % 7, m = Math.floor((a + 11*h + 22*l) / 451);
     const n = h + l - 7*m + 114, easter = D.ymd(y, Math.floor(n/31) - 1, n % 31 + 1);
-    return s === D.add(easter, -2) ? "Sexta-feira Santa" : "";
-  }
+    return [f[s.slice(5)], s === D.add(easter, -2) && "Sexta-feira Santa"].filter(Boolean);
+  },
+  holiday: s => D.holidays(s).join(", ")
 };
