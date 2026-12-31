@@ -38,6 +38,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .day.sel span{background:var(--pri);color:var(--onpri);font-weight:600}
 .marks{display:flex;justify-content:center;gap:3px;height:5px;width:100%}
 .marks i{width:5px;height:5px;border-radius:50%;background:var(--c)}
+.marks .esp{background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}
 .marks em,.marks u{display:none}
 
 .side{flex:1;display:flex;flex-direction:column;background:var(--field);border-radius:26px 26px 0 0;min-height:200px}
@@ -50,7 +51,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 /* Cada bloco do dia: rótulo pequeno à esquerda e os itens recuados embaixo. */
 .side h3{font-size:14px;font-weight:600;color:var(--soft);margin:18px 0 2px}.side h3:first-child{margin-top:4px}
 .tab{padding-left:20px}.tab .empty{padding:4px 0}
-.hol{color:var(--red);font-weight:600;line-height:1.35;padding:4px 0}
+.hol.sp{color:var(--ink)}.hol{color:var(--red);font-weight:600;line-height:1.35;padding:4px 0}
 .ev{width:calc(100% + 20px);margin:0 -10px;padding:11px 10px;display:grid;grid-template-columns:52px 3px minmax(0,1fr);gap:14px;text-align:left;border-radius:12px}
 .ev:active{background:var(--tint)}
 .ev i{background:var(--c);border-radius:3px}
@@ -188,6 +189,7 @@ dialog.full{height:92dvh}.full .in{height:100%;grid-template-rows:auto auto minm
  .day span,.open .day span,.sheet:not(.open) .day span{align-self:center;width:min(32px*var(--z),100%);font-size:calc(17px*var(--z))}
  .marks,.sheet:not(.open) .marks{height:auto;flex-direction:column;gap:2px}
  .marks i,.sheet:not(.open) .marks i{width:100%;height:auto;border-radius:4px;color:#fff;font-size:13px;line-height:19px;padding:0 5px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .marks .esp,.sheet:not(.open) .marks .esp{color:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
  .marks em{display:inline;font-style:normal}
  .marks i:nth-of-type(n+3){display:none}
  .marks u{display:block;text-decoration:none;font-size:13px;line-height:1.2;color:var(--soft)}

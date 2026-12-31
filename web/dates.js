@@ -30,14 +30,24 @@ const D = {
     for (let k = 0; k <= len; k++) { const a = D.add(s, -k); if (a < ev.d) break; if (D.starts(ev, a)) return a; }
     return null;
   },
-  // Feriados nacionais do dia, em lista: Tiradentes e Sexta-feira Santa podem cair juntos.
-  holidays(s) {
-    const f = { "01-01":"Confraternização Universal","04-21":"Tiradentes","05-01":"Dia do Trabalho","09-07":"Independência do Brasil","10-12":"Nossa Senhora Aparecida","11-02":"Finados","11-15":"Proclamação da República","11-20":"Consciência Negra","12-25":"Natal" };
+  // Domingo de Páscoa do ano da data
+  easter(s) {
     const y = +s.slice(0, 4), a = y % 19, b = Math.floor(y / 100), c = y % 100;
     const h = (19*a + b - (b>>2) - Math.floor((b - Math.floor((b+8)/25) + 1)/3) + 15) % 30;
     const l = (32 + 2*(b%4) + 2*(c>>2) - h - c%4) % 7, m = Math.floor((a + 11*h + 22*l) / 451);
-    const n = h + l - 7*m + 114, easter = D.ymd(y, Math.floor(n/31) - 1, n % 31 + 1);
+    const n = h + l - 7*m + 114;
+    return D.ymd(y, Math.floor(n/31) - 1, n % 31 + 1);
+  },
+  // Feriados nacionais do dia, em lista: Tiradentes e Sexta-feira Santa podem cair juntos.
+  holidays(s) {
+    const easter = D.easter(s), f = { "01-01":"Confraternização Universal","04-21":"Tiradentes","05-01":"Dia do Trabalho","09-07":"Independência do Brasil","10-12":"Nossa Senhora Aparecida","11-02":"Finados","11-15":"Proclamação da República","11-20":"Consciência Negra","12-25":"Natal" };
     return [f[s.slice(5)], s === D.add(easter, -2) && "Sexta-feira Santa"].filter(Boolean);
   },
-  holiday: s => D.holidays(s).join(", ")
+  holiday: s => D.holidays(s).join(", "),
+  // Datas conhecidas que não são feriado nacional.
+  specials(s) {
+    const n = D.num(s) - D.num(D.easter(s)), md = s.slice(5), sunday2 = D.dow(s) === 0 && +s.slice(8) >= 8 && +s.slice(8) <= 14;
+    return [(n === -48 || n === -47) && "Carnaval", n === 0 && "Páscoa", n === 60 && "Corpus Christi",
+      sunday2 && md.startsWith("05") && "Dia das Mães", sunday2 && md.startsWith("08") && "Dia dos Pais"].filter(Boolean);
+  }
 };

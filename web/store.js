@@ -42,7 +42,7 @@ class Cloud {
     this.start(j);
   }
   reset(email) { return this.id("sendOobCode", { requestType: "PASSWORD_RESET", email }); }
-  signOut() { this.s = null; LS.set("sessao", null); LS.set("copia", null); }
+  signOut() { this.s = null; LS.set("sessao", null); LS.set("copia", null); LS.set("vistos", null); }
   async token() {
     if (Date.now() < this.s.x - 120000) return this.s.t;
     const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${this.key}`, { method: "POST", body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: this.s.rt }) });

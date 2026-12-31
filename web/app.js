@@ -39,15 +39,15 @@ function render() {
   const [y, m] = month.split("-").map(Number), first = D.ymd(y, m - 1, 1), from = D.add(first, -D.dow(first)), today = D.today();
   const weeks = Math.ceil((D.dow(first) + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => {
-    const s = D.add(from, i), evs = eventsOn(s), hol = D.holiday(s);
-    const cls = ["day", (i % 7 === 0 || hol) && "red", s.slice(0, 7) !== month && "out", s === today && "today", panel && s === sel && "sel"].filter(Boolean).join(" ");
+    const s = D.add(from, i), evs = eventsOn(s), sp = D.specials(s), hol = [...D.holidays(s), ...sp].join(", "), all = [...sp.map(n => `<i class="esp"><em>${n}</em></i>`), ...evs.map(e => `<i style="--c:${col(e.c.color)}"><em>${esc(e.ev.t)}</em></i>`)];
+    const cls = ["day", (i % 7 === 0 || D.holidays(s).length) && "red", s.slice(0, 7) !== month && "out", s === today && "today", panel && s === sel && "sel"].filter(Boolean).join(" ");
     // No celular cada evento vira um ponto; em tela larga, uma etiqueta com o título.
-    const marks = evs.slice(0, 3).map(e => `<i style="--c:${col(e.c.color)}"><em>${esc(e.ev.t)}</em></i>`).join("") + (evs.length > 2 ? `<u>mais ${evs.length - 2}</u>` : "");
+    const marks = all.slice(0, 3).join("") + (all.length > 2 ? `<u>mais ${all.length - 2}</u>` : "");
     return `<button class="${cls}" data-a="day" data-v="${s}" aria-label="${+s.slice(8)} de ${D.months[+s.slice(5, 7) - 1]}${hol ? ", " + hol : ""}, ${evs.length} evento(s)"${s === today ? ' aria-current="date"' : ""}${panel && s === sel ? ' aria-expanded="true"' : ""}><span>${+s.slice(8)}</span><div class="marks">${marks}</div></button>`;
   }).join("");
   const keep = panel === "on" ? $("#roll")?.scrollTop || 0 : 0;
   const total = cals.reduce((n, c) => n + unread(c.id), 0);
-  const evs = eventsOn(sel), hols = D.holidays(sel), wd = D.days[D.dow(sel)], soon = [];
+  const evs = eventsOn(sel), hols = D.holidays(sel), sps = D.specials(sel), wd = D.days[D.dow(sel)], soon = [];
   for (let k = 1; k <= 30 && soon.length < 4; k++) { const d = D.add(sel, k); for (const e of eventsOn(d)) if (e.first && soon.length < 4) soon.push({ ...e, d }); }
   const line = (e, time) => `<button class="ev" style="--c:${col(e.c.color)}" data-a="event" data-c="${esc(e.c.id)}" data-v="${esc(e.eid)}"><time>${time}</time><i></i><span><b>${esc(e.ev.t)}${Alarm.get(e.c.id, e.eid) !== "" ? icon("M6 9.5a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4s2-1.500 2-6.500ZM10 19.500a2.200 2.200 0 0 0 4 0") : ""}</b><span class="sub">${esc(e.c.name)}${e.ev.loc ? "<br>" + esc(e.ev.loc) : ""}</span></span></button>`;
   $("#app").innerHTML = `<div class="sheet${panel ? " open" : ""}">
@@ -56,6 +56,7 @@ function render() {
   <main class="main"><section class="grid ${slide}" style="--w:${weeks}" aria-label="Dias do mês">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d, i) => `<div class="wd${i ? "" : " red"}">${d}</div>`).join("")}${cells}</section>
   ${panel ? `<section class="side${panel === "new" ? " enter" : ""}" id="side" aria-label="Eventos do dia"><header class="grab" id="grab"><button class="pull" data-a="hide" aria-label="Ocultar eventos"></button><div><h2>${sel === today ? "Hoje, " : wd[0].toUpperCase() + wd.slice(1) + ", "}${+sel.slice(8)} de ${D.months[+sel.slice(5, 7) - 1].toLowerCase()}</h2></div></header><div class="roll" id="roll">
   ${hols.length ? `<h3>${hols.length > 1 ? "Feriados" : "Feriado"}</h3><div class="tab">${hols.map(h => `<p class="hol">${h}</p>`).join("")}</div>` : ""}
+  ${sps.length ? `<h3>${sps.length > 1 ? "Datas especiais" : "Data especial"}</h3><div class="tab">${sps.map(h => `<p class="hol sp">${h}</p>`).join("")}</div>` : ""}
   <h3>Eventos</h3><div class="tab">${evs.map(e => line(e, e.ev.h && e.first ? esc(e.ev.h) + (e.ev.hf ? `<small>${esc(e.ev.hf)}</small>` : "") : e.ev.h ? "segue" : "Dia todo")).join("")
     || `<p class="empty">Nada marcado neste dia.</p>`}</div>
   ${soon.length ? `<h3>A seguir</h3><div class="tab">${soon.map(e => line(e, `${+e.d.slice(8)} ${D.months[+e.d.slice(5, 7) - 1].slice(0, 3).toLowerCase()}<small>${esc(e.ev.h || D.days[D.dow(e.d)].slice(0, 3))}</small>`)).join("")}</div>` : ""}</div></section>` : ""}</main>${cals.length ? "" : `<div class="first"><p>Crie sua primeira agenda ou entre em uma com o código que você recebeu.</p><div class="acts"><button class="pri" data-a="newcal">Criar agenda</button><button class="sec" data-a="join">Entrar com código</button></div></div>`}</div>
@@ -105,6 +106,7 @@ function meDlg() {
   open("Seu perfil", `<div class="who"><span class="av" aria-hidden="true">${initial(store.me.name)}</span><span><b>${esc(store.me.name)}</b><br><span class="sub">${esc(store.me.email)}</span></span></div>
   ${group("Suas agendas", cals.filter(mine))}${group("Agendas de outras pessoas", cals.filter(c => !mine(c)))}${cals.length ? "" : `<p class="sub">Você ainda não está em nenhuma agenda.</p>`}
   ${store.demo || Widget.native ? `<button class="sec" data-a="widgets">Widgets para a tela inicial</button>` : ""}
+  ${store.demo || typeof window.AndroidApp?.pedirAvisos === "function" ? `<label class="chk sw">Avisar quando alguém mudar a agenda ou mandar mensagem<input type="checkbox" data-a="news"${News.on ? " checked" : ""}></label>` : ""}
   <button class="sec" data-a="guide">Como usar o app</button>
   <button class="sec" data-a="ring">Testar o despertador</button>${Alarm.native && !window.AndroidApp.podeAvisar() ? `<button class="lnk" data-a="perm">Liberar notificações no Android</button>` : ""}
   ${store.demo ? `<div class="acts"><button class="sec" data-a="entry">Ver a tela de entrada</button><button class="sec" data-a="out">Recomeçar</button></div>` : `<p class="sub">Suas agendas ficam guardadas na conta e voltam quando você entrar de novo.</p><button class="sec" data-a="out" data-sure="Toque de novo para sair">Sair da conta</button>`}`);
@@ -246,10 +248,19 @@ function eventForm(cid, eid) {
 // Sem a permissão de notificações o Android não deixa o despertador aparecer.
 function askNotify() { setTimeout(() => { if (Alarm.native && Alarm.queue.length && !window.AndroidApp.podeAvisar()) toast("Libere as notificações do Calendário Familiar para o despertador tocar. O atalho está no seu perfil."); }, 6000); }
 // ---------- Ações ----------
+// Em segundo plano vira notificação; com o app aberto, só um recado rápido.
+function tell() {
+  if (!News.native && document.hidden) return; // app fora da tela: quem avisa é a atualização em segundo plano
+  const l = News.check(cals, chats, store.me, hidden, seen);
+  if (News.native) { if (News.on && l.length) window.AndroidApp.novidades(JSON.stringify(News.few(l))); return; }
+  const evs = l.filter(x => x.dia); if (evs.length) toast(evs.length > 1 ? `${evs.length} novidades nas suas agendas.` : `${evs[0].t}: ${evs[0].b}`);
+  // Só pede a permissão quando já existe alguém na agenda para avisar.
+  if (News.on && !dlg.open && LS.get("instrucoes") && !LS.get("pediuAvisos") && typeof window.AndroidApp?.pedirAvisos === "function" && cals.some(c => !mine(c) || Object.keys(c.members || {}).length)) { LS.set("pediuAvisos", 1); window.AndroidApp.pedirAvisos(); }
+}
 async function sync() {
   if (!store.me) return;
   const snap = () => JSON.stringify([cals, offline, cals.map(c => unread(c.id))]), was = snap();
-  try { cals = await store.load(); offline = false; await pullChats(); } catch (e) { offline = true; }
+  try { cals = await store.load(); offline = false; await pullChats(); tell(); } catch (e) { offline = true; }
   if (store.me && was !== snap()) render(); // só redesenha se algo mudou
   if (!offline) window.AndroidApp?.pronto?.(); // avisa a atualização em segundo plano
 }
@@ -272,7 +283,8 @@ const act = {
   delmsg: async v => { await store.delMsg(chatId, v); await pullChat(true); }, ring: () => { Alarm.test(); if (Alarm.native) toast("Vai tocar em 10 segundos. Bloqueie a tela para ver como aparece."); }, perm: () => window.AndroidApp.abrirAjustes(), cal: calDlg, newcal: () => calForm(), join: joinForm, close: () => dlg.close(),
   vis: (v, c, el) => { el.checked ? hidden.delete(v) : hidden.add(v); LS.set("ocultas", [...hidden]); render(); },
   event: (v, c) => eventDlg(c, v), editev: (v, c) => eventForm(c, v), editcal: v => calForm(find(v)),
-  delev: async (v, c) => { await store.delEvent(c, v); Alarm.set(c, v, ""); dlg.close(); await sync(); toast("Evento excluído."); },
+  news: (v, c, el) => { LS.set("avisos", el.checked); if (el.checked) window.AndroidApp?.pedirAvisos?.(); toast(el.checked ? "Avisos ligados." : "Avisos desligados."); },
+  delev: async (v, c) => { News.mine(c, v); await store.delEvent(c, v); Alarm.set(c, v, ""); dlg.close(); await sync(); toast("Evento excluído."); },
   edit: async (v, c, el) => { try { await store.updateCal(v, { edit: el.checked }); await sync(); } catch (e) { el.checked = !el.checked; throw e; } },
   recode: async v => { await store.newCode(find(v)); await sync(); calDlg(v); toast("Código trocado. Quem já entrou continua."); },
   kick: async (v, c) => { await store.removeMember(find(c), v); await sync(); calDlg(c); toast("Pessoa removida e código trocado."); },
@@ -315,14 +327,14 @@ const send = {
     else if (!f.h) throw Error("Informe a hora de início ou marque Dia todo.");
     if (f.hf && e === f.d && f.hf < f.h) throw Error("A hora final vem antes da inicial.");
     if (f.rep && f.until && f.until < f.d) throw Error("A repetição termina antes de começar.");
-    const ev = { t: f.t.trim(), d: f.d, by: store.me.name };
+    const ev = { t: f.t.trim(), d: f.d, by: store.me.name, u: store.me.uid, un: store.me.name }; // u e un: quem mudou por último
     if (!ev.t) throw Error("Dê um título ao evento.");
     if (e !== f.d) ev.e = e;
     for (const k of ["h", "hf", "rep", "loc", "notes"]) if (f[k].trim()) ev[k] = f[k].trim();
     if (ev.rep && f.until) ev.until = f.until;
     const eid = f.eid || rnd(12), before = f.eid && find(f.old)?.events[f.eid]; if (before) ev.by = before.by;
-    await store.saveEvent(f.cal, eid, ev);
-    if (f.eid && f.old !== f.cal) { await store.delEvent(f.old, eid); Alarm.set(f.old, eid, ""); }
+    News.mine(f.cal, eid); await store.saveEvent(f.cal, eid, ev);
+    if (f.eid && f.old !== f.cal) { News.mine(f.old, eid); await store.delEvent(f.old, eid); Alarm.set(f.old, eid, ""); }
     Alarm.set(f.cal, eid, f.al);
     sel = f.d; month = sel.slice(0, 7); panel ||= "new"; await sync(); render(); dlg.close(); askNotify(); toast("Evento salvo.");
   }
@@ -395,6 +407,7 @@ window.voltar = () => { if ($("#alarm").open) { Alarm.stop(); $("#alarm").close(
 
 // Toques nos widgets do Android.
 window.abrirDia = d => { if (!store.me || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return; dlg.close(); sel = d; month = d.slice(0, 7); panel = "new"; render(); };
+window.abrirConversa = id => { if (!store.me || !find(id)) return; dlg.close(); chatDlg(id); };
 window.novoEvento = () => { if (!store.me) return; dlg.close(); sel = D.today(); eventForm(); };
 
 render(); if (store.me) enter();

@@ -16,12 +16,14 @@ import android.webkit.WebView;
 public class AtualizaJob extends JobService {
     private final Handler mao = new Handler(Looper.getMainLooper());
     private WebView web;
+    private static final long CADA = 15 * 60000L; // o menor intervalo que o Android aceita
 
     static void agendar(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js.getPendingJob(1) == null)
+        JobInfo atual = js.getPendingJob(1);
+        if (atual == null || atual.getIntervalMillis() != CADA)
             js.schedule(new JobInfo.Builder(1, new ComponentName(c, AtualizaJob.class))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(30 * 60000L).setPersisted(true).build());
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(CADA).setPersisted(true).build());
     }
 
     @Override
@@ -63,6 +65,9 @@ public class AtualizaJob extends JobService {
 
         @JavascriptInterface
         public void widget(String json) { Widgets.guardar(getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public void novidades(String json) { Novidades.mostrar(getApplicationContext(), json); }
 
         @JavascriptInterface
         public boolean podeAvisar() { return true; }

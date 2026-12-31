@@ -50,13 +50,15 @@ public class MainActivity extends Activity {
         if (pronta) atender(i);
     }
 
-    /** Toque em um dia ou no "+" de um widget. */
+    /** Toque em um dia ou no "+" de um widget, ou em um aviso de novidade. */
     private void atender(Intent i) {
-        String dia = i.getStringExtra("dia");
+        String dia = i.getStringExtra("dia"), conversa = i.getStringExtra("conversa");
         if (dia != null) web.evaluateJavascript("window.abrirDia(" + JSONObject.quote(dia) + ")", null);
+        else if (conversa != null) web.evaluateJavascript("window.abrirConversa(" + JSONObject.quote(conversa) + ")", null);
         else if (i.getBooleanExtra("novo", false)) web.evaluateJavascript("window.novoEvento()", null);
         i.removeExtra("dia");
         i.removeExtra("novo");
+        i.removeExtra("conversa");
     }
 
     @Override
@@ -117,6 +119,9 @@ public class MainActivity extends Activity {
                     web.evaluateJavascript("window.googleToken(" + (token == null ? "null" : JSONObject.quote(token)) + ","
                             + (erro == null ? "null" : JSONObject.quote(erro)) + ")", null)));
         }
+
+        @JavascriptInterface
+        public void pedirAvisos() { pedirPermissao(); }
 
         private void pedirPermissao() {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
