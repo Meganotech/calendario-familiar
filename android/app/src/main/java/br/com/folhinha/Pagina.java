@@ -28,6 +28,7 @@ final class Pagina {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
         web.addJavascriptInterface(ponte, "AndroidApp");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -46,7 +47,7 @@ final class Pagina {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (HOST.equals(r.getUrl().getHost())) return false;
-                links.abrir(r.getUrl());
+                if ("https".equals(r.getUrl().getScheme())) links.abrir(r.getUrl());
                 return true;
             }
 

@@ -2,7 +2,7 @@ name: Compilar app
 on:
   push: { branches: [main, teste] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read }
 concurrency: { group: "compilar-${{ github.ref_name }}", cancel-in-progress: true }
 jobs:
   apk:
@@ -54,6 +54,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: apk
     runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write } # só esta etapa pode publicar
     environment: { name: github-pages }
     steps:
       - uses: actions/deploy-pages@v4

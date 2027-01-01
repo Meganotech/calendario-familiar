@@ -52,7 +52,7 @@ class Cloud {
     return this.s.t;
   }
   async req(method, path, body, query = "") {
-    let r;
+    let r; path = path.split("/").map(encodeURIComponent).join("/");
     try { r = await fetch(`${this.db}/${path}.json?auth=${await this.token()}${query}`, { method, body: body === undefined ? undefined : JSON.stringify(body) }); }
     catch (e) { throw e instanceof TypeError ? Error("Sem conexão. Confira a internet e tente de novo.") : e; }
     const j = await r.json().catch(() => null);

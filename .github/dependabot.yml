@@ -1,0 +1,9 @@
+# Avisa quando uma biblioteca do app ou da compilação tem versão nova.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- Só roda código do próprio app e só fala com o Firebase e as fontes do Google. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Calendário Familiar</title>
 <meta name="claude:search" content="Calendário compartilhado por código, em português. A pessoa cria agendas, marca eventos e passa um código para outras pessoas verem ou editarem. Visual de papelaria fina, com números em serifa, vinho, e domingos e feriados em vermelho. Demonstração de app para celular.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

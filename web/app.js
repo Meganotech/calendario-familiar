@@ -79,7 +79,7 @@ function login(view = "start") {
   const form = `<form class="in" data-f="${up ? "up" : "in"}"><div class="top"><h2>${up ? "Criar conta" : "Entrar"}</h2><button type="button" class="x" data-a="tostart" aria-label="Voltar">${icon("M6 6l12 12M18 6 6 18")}</button></div>
     ${up ? `<label>Seu nome<input name="name" id="f-name" required maxlength="40" autocomplete="name"></label>` : ""}
     <label>E-mail<input name="email" id="f-email" type="email" required autocomplete="email"></label>
-    <label>Senha<input name="pass" type="password" required minlength="6" autocomplete="${up ? "new-password" : "current-password"}"></label>
+    <label>Senha<input name="pass" type="password" required minlength="${up ? 8 : 6}" autocomplete="${up ? "new-password" : "current-password"}"></label>
     <p class="err" role="alert"></p><button class="pri">${up ? "Criar conta" : "Entrar"}</button>
     <div class="alt">${up ? `<button type="button" class="lnk" data-a="tologin">Já tenho conta</button>` : `<button type="button" class="lnk" data-a="reset">Esqueci a senha</button><button type="button" class="lnk" data-a="toup">Criar conta</button>`}</div></form>`;
   const first = !$(".login");
