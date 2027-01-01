@@ -33,7 +33,7 @@ jobs:
           fi
           cd android && gradle --no-daemon :app:assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/web/calendario-familiar.apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: calendario-apk, path: web/calendario-familiar.apk }
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
