@@ -35,7 +35,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/web/calendario-familiar.apk"
       - uses: actions/upload-artifact@v4
         with: { name: calendario-apk, path: web/calendario-familiar.apk }
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with: { path: web }
   # Fora do ramo main nada vai para o site: só sai um APK de teste, com outro nome.
