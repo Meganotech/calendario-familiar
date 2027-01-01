@@ -8,7 +8,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)
-        versionName "1.1"
+        versionName "1.2"
         // O app de teste tem outro nome e convive com o oficial no mesmo celular.
         def teste = System.getenv("VERSAO_TESTE") == "true"
         if (teste) applicationIdSuffix ".teste"

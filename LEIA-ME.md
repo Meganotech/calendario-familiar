@@ -12,7 +12,7 @@ A `apiKey` do Firebase só identifica o projeto e pode ficar pública; quem prot
 
 ## 2. Compilação (GitHub)
 
-1. Em https://github.com, crie um repositório **público** chamado `folhinha`.
+1. Em https://github.com, crie um repositório **público** chamado `calendario-familiar`.
 2. Em **Settings > Secrets and variables > Actions**, crie um segredo chamado `CHAVE_APK` e cole nele o conteúdo do arquivo `chave-apk.txt`.
 3. Em **Settings > Pages**, no campo **Source**, escolha **GitHub Actions**.
 4. Envie para o repositório tudo o que está dentro desta pasta, inclusive a pasta `.github`. O ramo precisa se chamar `main`.
@@ -22,7 +22,7 @@ Guarde `chave-apk.txt` em lugar seguro e nunca o envie ao repositório. Sem ele,
 
 ## 3. Instalação nos celulares
 
-O endereço é `https://SEU-USUARIO.github.io/folhinha/`. Mande o mesmo link para todos.
+O endereço é `https://meganotech.github.io/calendario-familiar/`. Mande o mesmo link para todos.
 
 - **Android:** abra o link, toque em **Baixar o app para Android** e abra o arquivo. O Android pede permissão para instalar de fora da Play Store.
 - **iPhone:** abra o link no Safari, toque em **Compartilhar** e em **Adicionar à Tela de Início**.
@@ -33,4 +33,5 @@ Cada pessoa cria a própria conta. Depois, em **Agendas > Entrar com código**, 
 
 - Mudanças feitas por outra pessoa aparecem em até uns 15 segundos com o app aberto.
 - Sem internet dá para consultar a última cópia, mas não para marcar eventos.
-- Esta versão não envia notificações nem lembretes.
+- No Android, o app tem despertador para os eventos e avisa quando alguém muda a agenda ou manda mensagem.
+- Cada envio ao ramo `main` publica o site e a versão oficial. O ramo `teste` só gera o APK do Calendário Teste.

@@ -26,7 +26,7 @@ function installNote() {
   if (store.demo) return `<p class="note">Demonstração com dados de exemplo. Para testar a entrada por código, use CORA-LDEM.</p>`;
   if (window.AndroidApp || matchMedia("(display-mode: standalone)").matches || navigator.standalone) return "";
   if (/iPhone|iPad/.test(navigator.userAgent)) return `<p class="note">Para instalar no iPhone: abra no Safari, toque em Compartilhar e em “Adicionar à Tela de Início”.</p>`;
-  if (/Android/.test(navigator.userAgent)) return `<p class="note"><a href="folhinha.apk">Baixar o app para Android</a></p>`;
+  if (/Android/.test(navigator.userAgent)) return `<p class="note"><a href="calendario-familiar.apk">Baixar o app para Android</a></p>`;
   return "";
 }
 const alarmPick = v => Alarm.options.map(([k, n]) => `<option value="${k}"${k === String(v) ? " selected" : ""}>${n}</option>`).join("");

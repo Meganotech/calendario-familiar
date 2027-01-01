@@ -26,13 +26,15 @@ jobs:
         run: |
           if [ -n "$CHAVE_APK" ]; then
             echo "$CHAVE_APK" | base64 -d > "$RUNNER_TEMP/chave.p12"; export CHAVE_ARQUIVO="$RUNNER_TEMP/chave.p12"
+          elif [ "$VERSAO_TESTE" = false ]; then
+            echo "::error::Sem o segredo CHAVE_APK a versão oficial não é publicada."; exit 1
           else
             echo "::warning::Sem o segredo CHAVE_APK: este APK instala, mas o próximo não vai atualizar por cima dele."
           fi
           cd android && gradle --no-daemon :app:assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/web/folhinha.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/web/calendario-familiar.apk"
       - uses: actions/upload-artifact@v4
-        with: { name: folhinha-apk, path: web/folhinha.apk }
+        with: { name: calendario-apk, path: web/calendario-familiar.apk }
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: web }
@@ -44,12 +46,13 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: folhinha-apk }
+        with: { name: calendario-apk }
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
-          mv folhinha.apk folhinha-teste.apk
+          mv calendario-familiar.apk calendario-teste.apk
           gh release view teste >/dev/null 2>&1 || gh release create teste --prerelease --target "$GITHUB_SHA" --title "Versão de teste" --notes "APK de teste. Não é a versão usada pelas pessoas."
-          gh release upload teste folhinha-teste.apk --clobber
+          gh release upload teste calendario-teste.apk --clobber
+          gh release delete-asset teste folhinha-teste.apk --yes 2>/dev/null || true # nome antigo
   site:
     if: github.ref == 'refs/heads/main'
     needs: apk
@@ -58,3 +61,18 @@ jobs:
     environment: { name: github-pages }
     steps:
       - uses: actions/deploy-pages@v4
+  # Página de download da versão oficial, com as novidades. O número vem de versionName.
+  lancamento:
+    if: github.ref == 'refs/heads/main'
+    needs: site
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: calendario-apk }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=v$(grep -oP 'versionName "\K[^"]+' android/app/build.gradle)
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --latest --target "$GITHUB_SHA" --title "Calendário Familiar ${V#v}" --notes-file NOVIDADES.md
+          gh release upload "$V" calendario-familiar.apk --clobber
